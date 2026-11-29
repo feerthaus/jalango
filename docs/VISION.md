@@ -31,7 +31,17 @@ JalanGo's core is a **Waze replacement**: navigation, live traffic and community
 | 3. Own data | Anonymous probe data → historical speeds, typical-jam patterns, better ETAs; PostGIS | 🟡 Probe collection running; analysis not built |
 | 4. Intelligence | Predictive "leave at" advice, festive-season (*balik kampung*) planning, smarter rerouting from community data | ⏳ |
 | 5. Business | Fleet & logistics (builds on Driver mode / Konvoi), aggregated data products, partnerships | ⏳ |
+| S. Safety & Alert | Route risk summary from existing data (MetMalaysia weather on the states a route passes, community reports, black spots, AWAS cameras); later official sources (JPS, JKR, NADMA), voice/push alerts, avoiding closed roads | 🟡 Phase 1 (route risk card) built Nov 2026 |
 | M. Marketplace (add-on) | Verified homestay and insured car rental listings with WhatsApp contact (APAD licence optional for now by the owner's decision; licensed operators get a badge, unlicensed ones accept a disclaimer and customers are told), later delivery riders, and later a fully licensed "Pemandu & Transfer" category (airport transfer, private driver, with a female-driver filter). Plan: [`MARKETPLACE.md`](MARKETPLACE.md) | 📝 Planned |
+
+## On hold (KIV, owner decision 30 Nov 2026)
+
+Not started until JalanGo has evidence that existing features are used:
+- **Street-level imagery via Mapillary:** in-app 360 street photos (free API; coverage in Malaysia not yet checked).
+- **E-hailing like Grab:** needs a company, an APAD intermediation licence, a native driver app and operations. This is a separate business, not a feature.
+- **Food ordering:** pickup first (Marketplace menu + WhatsApp) if ever tested.
+- **Convoy campaign:** the convoy feature has not yet been used with more than one person in production. A real multi-car test comes before any promotion.
+- **"Returning devices" card in admin statistics.**
 
 ## Corrections added in engineering review
 

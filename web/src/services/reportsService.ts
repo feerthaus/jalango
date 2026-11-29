@@ -79,6 +79,25 @@ export async function fetchImpassableFloods(bounds: Bounds, signal?: AbortSignal
   return (data ?? []) as TrafficReport[];
 }
 
+/** Active, unexpired reports of the given types in an area (route risk summary). */
+export async function fetchActiveReportsIn(bounds: Bounds, types: string[], signal?: AbortSignal): Promise<TrafficReport[]> {
+  let q = client()
+    .from(VIEW)
+    .select(COLUMNS)
+    .eq('status', 'active')
+    .in('report_type', types)
+    .gt('expires_at', new Date().toISOString())
+    .gte('latitude', bounds.minLat)
+    .lte('latitude', bounds.maxLat)
+    .gte('longitude', bounds.minLng)
+    .lte('longitude', bounds.maxLng)
+    .limit(500);
+  if (signal) q = q.abortSignal(signal);
+  const { data, error } = await q;
+  if (error) throw toReportError(error);
+  return (data ?? []) as TrafficReport[];
+}
+
 export async function fetchActiveReports(bounds: Bounds, signal?: AbortSignal): Promise<TrafficReport[]> {
   let q = client()
     .from(VIEW)
