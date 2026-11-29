@@ -574,6 +574,7 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
 - **Senarai** (`/api/geo/around`, fungsi `places_around`, migrasi `20261210000000_places_around.sql`, pelayan sahaja): data JalanGo sahaja dalam 3 km: **cadangan komuniti** dahulu ("Disyorkan N orang"), kemudian tempat **"Disahkan N orang"**, kemudian yang terdekat. Tempat dilaporkan tutup tidak dipaparkan. Percuma (tiada panggilan Mapbox atau AI). **Tiada rating atau ulasan**, dan tiada yang direka.
 - **"Tanya pembantu AI"** (log masuk): pembantu kini ada alat `places_around`, dan hanya menyebut apa yang JalanGo tahu (disyorkan / disahkan N orang); tidak menggelar tempat "sedap"/"popular" dan tidak mereka rating, harga atau waktu buka.
 - **Label lebih jelas:** "Masih beroperasi" / "Sudah tutup terus" (bukan "Masih buka", yang boleh disangka "buka sekarang").
+- **Tidak bertindih dengan kad tempat (29 Nov):** kad soalan "Adakah … di sini?" dan "Nak tahu apa ada sekitar sini?" disembunyikan bila kad tempat, laporan atau jalan pintas sedang dibuka, dan muncul semula selepas kad itu ditutup (dahulu kad itu menutup tajuk kad tempat di telefon).
 
 ## Privasi: ID akaun tidak didedahkan (P0, langkah 1: M1 + app)
 
@@ -596,7 +597,7 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
   - `accident/<uuid>.jpg` (trigger menyemak `storage.objects.owner_id` = pemanggil).
   - Fail lama kekal di laluan lama (pemindahan = P1).
 
-**Langkah 2 (PR berasingan, selepas app ini live ≥24 jam):** migrasi M2 menarik balik SELECT pada `user_id` (dan `path`/`photo_path`); `report_confirmations` hanya undi sendiri; `traffic_reports` dan `report_confirmations` keluar daripada penerbitan Realtime; polisi gambar awam terus ke Storage dibuang. Halaman Privasi tentang ID akaun dikemas kini bersama langkah 2.
+**Langkah 2 (migrasi `20261212000000_privacy_m2.sql`, dijalankan atas arahan pemilik 29 Nov 2026, ~1 jam selepas langkah 1 live):** migrasi M2 menarik balik SELECT pada `user_id` (dan `path`/`photo_path`); `report_confirmations` hanya undi sendiri; `traffic_reports` dan `report_confirmations` keluar daripada penerbitan Realtime; polisi gambar awam terus ke Storage dibuang. Halaman Privasi: nama, email dan ID akaun tidak boleh dibaca bersama kandungan; undi hanya jumlah. **Undur:** `supabase/rollback/20261212000000_privacy_m2_rollback.sql` (bukan migrasi; diuji tempatan, membuka semula akses lama, tiada data berubah).
 
 **Ujian:**
 - `server/src/routes/media.test.ts` (proksi), `server/src/lib/serverless.test.ts` (binari);

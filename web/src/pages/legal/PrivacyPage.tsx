@@ -56,8 +56,8 @@ const ms: LegalSection[] = [
     title: 'Apa yang dipaparkan kepada umum',
     body: (
       <p>
-        Laporan jalan raya, jalan pintas dan tempat yang anda kongsi boleh dilihat oleh semua pengguna, termasuk tanpa log masuk. Nama dan email anda <strong>tidak</strong> dipaparkan
-        bersama kandungan ini. Bagi jalan pintas, 300 m pertama dan terakhir dibuang secara automatik, dan bagi laluan komuniti, 1 km pertama dan terakhir, supaya lokasi rumah atau pejabat tidak terdedah. Jangan masukkan maklumat peribadi
+        Laporan jalan raya, jalan pintas dan tempat yang anda kongsi boleh dilihat oleh semua pengguna, termasuk tanpa log masuk. Nama, email dan ID akaun anda <strong>tidak</strong> dipaparkan
+        dan tidak boleh dibaca bersama kandungan ini, jadi orang lain tidak dapat mengumpul atau mengaitkan sumbangan anda. Undian anda tidak kelihatan kepada orang lain; hanya jumlahnya. Bagi jalan pintas, 300 m pertama dan terakhir dibuang secara automatik, dan bagi laluan komuniti, 1 km pertama dan terakhir, supaya lokasi rumah atau pejabat tidak terdedah. Jangan masukkan maklumat peribadi
         dalam nota atau ulasan.
       </p>
     ),
@@ -191,8 +191,8 @@ const en: LegalSection[] = [
     title: 'What is public',
     body: (
       <p>
-        Road reports, shortcuts and places you share are visible to all users, including people who aren’t signed in. Your name and email are <strong>not</strong> shown with this
-        content. For shortcuts the first and last 300 m, and for community routes the first and last 1 km, are removed automatically so your home or office isn’t revealed. Please don’t put personal information in notes or reviews.
+        Road reports, shortcuts and places you share are visible to all users, including people who aren’t signed in. Your name, email and account ID are <strong>not</strong> shown
+        and cannot be read with this content, so others cannot collect or link your contributions. Your votes are not visible to others; only the totals are. For shortcuts the first and last 300 m, and for community routes the first and last 1 km, are removed automatically so your home or office isn’t revealed. Please don’t put personal information in notes or reviews.
       </p>
     ),
   },
