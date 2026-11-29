@@ -10,8 +10,10 @@ function notFound(res: Response) {
 
 /**
  * GET /api/media/listing-photo/:photoId · GET /api/media/accident-photo/:recordId
- * Streams an approved public photo. Approved photos are cached for 5 minutes at
- * most, so a withdrawn photo stops being served within 5 minutes.
+ * Streams an approved public photo. Approved photos are cached for 1 hour at
+ * most (owner's choice B, 29 Nov 2026: speed over withdrawal time), in the
+ * browser and in Netlify's shared (durable) cache, so a withdrawn photo stops
+ * being served within 1 hour. Refusals are never cached.
  */
 mediaRouter.get('/:kind/:id', async (req, res) => {
   const { kind, id } = req.params;
@@ -26,8 +28,8 @@ mediaRouter.get('/:kind/:id', async (req, res) => {
   res.writeHead(200, {
     'Content-Type': media.type,
     'Content-Length': String(media.body.length),
-    'Cache-Control': 'public, max-age=300',
-    'Netlify-CDN-Cache-Control': 'public, s-maxage=300',
+    'Cache-Control': 'public, max-age=3600',
+    'Netlify-CDN-Cache-Control': 'public, durable, s-maxage=3600',
     'X-Content-Type-Options': 'nosniff',
     // the web app and the API share a site (same origin in production; localhost ports in development)
     'Cross-Origin-Resource-Policy': 'same-site',

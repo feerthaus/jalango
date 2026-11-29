@@ -37,7 +37,7 @@ const leaks = (r: { headers: Record<string, string>; body: Buffer }) =>
   [OWNER, PATH, 'listing-photos', '/storage/v1', 'token='].filter((s) => r.body.includes(Buffer.from(s)) || JSON.stringify(r.headers).includes(s));
 
 describe('image proxy (P0 privacy)', () => {
-  it('streams an approved photo by id: no redirect, no path, our headers only, cached 5 min', async () => {
+  it('streams an approved photo by id: no redirect, no path, our headers only, cached 1 hour (shared)', async () => {
     rpc.mockResolvedValue({ data: PATH, error: null });
     download.mockResolvedValue({ data: JPEG, error: null });
     const r = await get(`listing-photo/${PHOTO}`);
@@ -45,7 +45,8 @@ describe('image proxy (P0 privacy)', () => {
     expect(r.headers['content-type']).toBe('image/jpeg');
     expect(r.headers.location).toBeUndefined();
     expect(r.headers.etag).toBeUndefined();
-    expect(r.headers['cache-control']).toBe('public, max-age=300');
+    expect(r.headers['cache-control']).toBe('public, max-age=3600');
+    expect(r.headers['netlify-cdn-cache-control']).toBe('public, durable, s-maxage=3600');
     expect(leaks(r)).toEqual([]);
     expect(rpc).toHaveBeenCalledWith('media_public_path', { p_kind: 'listing-photo', p_id: PHOTO });
     expect(download).toHaveBeenCalledWith(PATH);
