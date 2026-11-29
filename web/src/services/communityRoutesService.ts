@@ -4,7 +4,10 @@ import { COMMUNITY_MATCH_M } from '@/utils/communityRoutes';
 import type { LngLat } from '@/utils/trace';
 import { toReportError, type Bounds } from './reportsService';
 
-const COLUMNS = 'id,user_id,title,via_label,note,path,start_lat,start_lng,end_lat,end_lng,distance_m,duration_s,driven_at,upvotes,downvotes,created_at';
+/** Base columns: the author's account id is never read (P0 privacy fix). */
+const BASE_COLUMNS = 'id,title,via_label,note,path,start_lat,start_lng,end_lat,end_lng,distance_m,duration_s,driven_at,upvotes,downvotes,created_at';
+/** Read from the view: same rows, no user_id, plus is_mine for the signed-in person. */
+const COLUMNS = `${BASE_COLUMNS},is_mine`;
 
 function client() {
   if (!supabase) throw new Error('Community features are not connected yet.');
@@ -14,7 +17,7 @@ function client() {
 /** Routes that start and end inside the trip's area (precise matching happens on the phone). */
 export async function fetchCommunityRoutes(area: Bounds, signal?: AbortSignal): Promise<CommunityRoute[]> {
   let q = client()
-    .from('community_routes')
+    .from('community_routes_public')
     .select(COLUMNS)
     .gte('start_lat', area.minLat)
     .lte('start_lat', area.maxLat)
@@ -77,10 +80,10 @@ export async function createCommunityRoute(r: NewCommunityRoute, userId: string)
       duration_s: Math.round(r.durationSeconds),
       driven_at: r.drivenAt,
     })
-    .select(COLUMNS)
+    .select(BASE_COLUMNS)
     .single();
   if (error) throw toReportError(error);
-  return data as CommunityRoute;
+  return { ...(data as Omit<CommunityRoute, 'is_mine'>), is_mine: true };
 }
 
 export async function voteCommunityRoute(routeId: string, userId: string, vote: 1 | -1): Promise<void> {

@@ -17,7 +17,7 @@ const route: Route = {
 
 const report = (id: string, lat: number, lng = 101.7): TrafficReport => ({
   id,
-  user_id: 'u',
+  is_mine: false,
   report_type: 'accident',
   description: null,
   latitude: lat,

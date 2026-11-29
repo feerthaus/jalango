@@ -1,9 +1,14 @@
 import { adminChanged } from './adminCounts';
 import { supabase } from '@/lib/supabase';
 import type { AccidentOutcome, AccidentRecord, AccidentVehicle } from '@/types';
+import { publicPhotoUrl } from '@/lib/mediaUrl';
 import { toReportError, type Bounds } from './reportsService';
 
-const COLUMNS = 'id,user_id,latitude,longitude,occurred_on,time_of_day,vehicles,outcome,note,source,photo_path,photo_status,upvotes,downvotes,created_at';
+/** Base columns: never the author's account id or the photo's storage path (P0 privacy fix). */
+const BASE_COLUMNS = 'id,latitude,longitude,occurred_on,time_of_day,vehicles,outcome,note,source,photo_status,upvotes,downvotes,created_at';
+/** Read from the view: same rows, plus has_photo and is_mine. */
+const VIEW = 'accident_records_public';
+const COLUMNS = `${BASE_COLUMNS},has_photo,is_mine`;
 export const PHOTO_BUCKET = 'accident-photos';
 
 function client() {
@@ -13,7 +18,7 @@ function client() {
 
 export async function fetchAccidentRecords(bounds: Bounds, signal?: AbortSignal): Promise<AccidentRecord[]> {
   let q = client()
-    .from('accident_records')
+    .from(VIEW)
     .select(COLUMNS)
     .eq('status', 'active')
     .gte('latitude', bounds.minLat)
@@ -43,8 +48,9 @@ export async function preparePhoto(file: File, max = 1280): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read the photo.'))), 'image/jpeg', 0.8));
 }
 
-export async function uploadAccidentPhoto(photo: Blob, userId: string): Promise<string> {
-  const path = `${userId}/${crypto.randomUUID()}.jpg`;
+/** Upload to accident/<random>.jpg: the path never holds the account id (the database checks you uploaded it). */
+export async function uploadAccidentPhoto(photo: Blob): Promise<string> {
+  const path = `accident/${crypto.randomUUID()}.jpg`;
   const { error } = await client().storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: 'image/jpeg', upsert: false });
   if (error) throw new Error(error.message);
   return path;
@@ -75,10 +81,10 @@ export async function createAccidentRecord(r: NewAccidentRecord, userId: string)
       note: r.note.trim() || null,
       photo_path: r.photoPath,
     })
-    .select(COLUMNS)
+    .select(BASE_COLUMNS)
     .single();
   if (error) throw toReportError(error);
-  return data as AccidentRecord;
+  return { ...(data as Omit<AccidentRecord, 'is_mine' | 'has_photo'>), has_photo: false, is_mine: true };
 }
 
 export async function voteAccidentRecord(recordId: string, userId: string, vote: 1 | -1): Promise<void> {
@@ -98,19 +104,43 @@ export async function deleteAccidentRecord(id: string): Promise<void> {
   if (error) throw toReportError(error);
 }
 
-/** Short-lived links for photos the viewer may see (approved, own, or admin). Missing ones are skipped. */
-export async function photoUrls(paths: string[]): Promise<Record<string, string>> {
-  if (paths.length === 0) return {};
-  const { data, error } = await client().storage.from(PHOTO_BUCKET).createSignedUrls(paths, 3600);
+/** Sign storage paths the viewer may read (own uploads, or admin). */
+async function signPaths(rows: { id: string; path: string }[]): Promise<Record<string, string>> {
+  if (rows.length === 0) return {};
+  const { data, error } = await client().storage.from(PHOTO_BUCKET).createSignedUrls(rows.map((r) => r.path), 3600);
   if (error || !data) return {};
-  return Object.fromEntries(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+  const byPath = new Map(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+  return Object.fromEntries(rows.flatMap((r) => (byPath.has(r.path) ? [[r.id, byPath.get(r.path)!] as const] : [])));
+}
+
+/**
+ * Photo links by record id: approved photos through the API proxy (anyone),
+ * your own photo still waiting for review through a short-lived link (you only).
+ */
+export async function photoUrls(records: Pick<AccidentRecord, 'id' | 'photo_status' | 'has_photo' | 'is_mine'>[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const r of records) if (r.has_photo) out[r.id] = publicPhotoUrl('accident-photo', r.id);
+  const own = records.filter((r) => !r.has_photo && r.is_mine && r.photo_status === 'pending').map((r) => r.id);
+  if (own.length) {
+    const { data } = await client().rpc('my_accident_photo_paths', { p_ids: own });
+    Object.assign(out, await signPaths((data ?? []) as { id: string; path: string }[]));
+  }
+  return out;
 }
 
 /* ─── admin ─── */
 export async function fetchPendingPhotos(): Promise<AccidentRecord[]> {
-  const { data, error } = await client().from('accident_records').select(COLUMNS).eq('photo_status', 'pending').order('created_at').limit(50);
+  const { data, error } = await client().from(VIEW).select(COLUMNS).eq('photo_status', 'pending').order('created_at').limit(50);
   if (error) throw toReportError(error);
   return (data ?? []) as AccidentRecord[];
+}
+
+/** Admin: links to photos waiting for review (paths come from an admin-only function). */
+export async function adminPhotoUrls(ids: string[]): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const { data, error } = await client().rpc('admin_media_paths', { p_kind: 'accident', p_ids: ids });
+  if (error) throw toReportError(error);
+  return signPaths((data ?? []) as { id: string; path: string }[]);
 }
 
 export async function reviewAccidentPhoto(id: string, approve: boolean): Promise<void> {

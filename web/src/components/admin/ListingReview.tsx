@@ -17,7 +17,7 @@ export function ListingReview() {
     fetchListingsForReview()
       .then(async (l) => {
         setItems(l);
-        setUrls(await listingPhotoUrls(l.flatMap((x) => (x.photos ?? []).map((p) => p.path))));
+        setUrls(await listingPhotoUrls(l.flatMap((x) => x.photos ?? [])));
       })
       .catch((e: Error) => setError(e.message));
   }, []);
@@ -110,7 +110,7 @@ function Card({ l, urls, onDone }: { l: ListingForReview; urls: Record<string, s
         {photos.map((p) => (
           <li key={p.id} className="overflow-hidden rounded-xl ring-1 ring-ink-200 dark:ring-ink-700">
             <div className="relative aspect-square bg-ink-100 dark:bg-ink-800">
-              {urls[p.path] && <a href={urls[p.path]} target="_blank" rel="noreferrer"><img src={urls[p.path]} alt="" className="size-full object-cover" /></a>}
+              {urls[p.id] && <a href={urls[p.id]} target="_blank" rel="noreferrer"><img src={urls[p.id]} alt="" className="size-full object-cover" /></a>}
               <span className={cn('absolute left-1 top-1 rounded px-1 text-[10px] font-bold', PHOTO_STATUS[p.status].tone)}>{PHOTO_STATUS[p.status].text.ms}</span>
             </div>
             {p.status === 'pending' && (

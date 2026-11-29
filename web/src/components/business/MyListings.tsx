@@ -22,7 +22,7 @@ export function MyListings({ operator }: { operator: Operator }) {
     fetchMyListings(operator.id)
       .then(async (l) => {
         setItems(l);
-        setUrls(await listingPhotoUrls(l.flatMap((x) => (x.photos?.[0] ? [x.photos[0].path] : []))));
+        setUrls(await listingPhotoUrls(l.flatMap((x) => (x.photos?.[0] ? [x.photos[0]] : []))));
       })
       .catch((e: Error) => setError(e.message));
     fetchMyListingStats().then(setStats, () => undefined);
@@ -53,7 +53,7 @@ export function MyListings({ operator }: { operator: Operator }) {
             <li key={l.id}>
               <Link to={`/business/listings/${l.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-ink-100 dark:hover:bg-ink-800">
                 <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-ink-100 text-ink-400 dark:bg-ink-800">
-                  {cover && urls[cover.path] ? <img src={urls[cover.path]} alt="" className="size-full object-cover" /> : cover ? (car ? <Car className="size-6" /> : <Home className="size-6" />) : <ImageOff className="size-5" />}
+                  {cover && urls[cover.id] ? <img src={urls[cover.id]} alt="" className="size-full object-cover" /> : cover ? (car ? <Car className="size-6" /> : <Home className="size-6" />) : <ImageOff className="size-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{l.title}</span>

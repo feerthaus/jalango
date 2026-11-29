@@ -575,6 +575,33 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
 - **"Tanya pembantu AI"** (log masuk): pembantu kini ada alat `places_around`, dan hanya menyebut apa yang JalanGo tahu (disyorkan / disahkan N orang); tidak menggelar tempat "sedap"/"popular" dan tidak mereka rating, harga atau waktu buka.
 - **Label lebih jelas:** "Masih beroperasi" / "Sudah tutup terus" (bukan "Masih buka", yang boleh disangka "buka sekarang").
 
+## Privasi: ID akaun tidak didedahkan (P0, langkah 1: M1 + app)
+
+**Masalah (Privacy Review 29 Nov 2026):** `user_id` pengarang boleh dibaca tanpa log masuk pada laporan jalan raya, undi, tempat komuniti, rekod kemalangan, jalan pintas, laluan komuniti dan listing. Melalui `listings` + `listing_operators_v2`, ID itu boleh dikaitkan dengan nama dan telefon bisnes.
+
+**Langkah 1 (PR ini, migrasi `20261211000000_privacy_m1.sql`, aditif):**
+- **Baca melalui view tanpa `user_id`:** `traffic_reports_public`, `community_places_public`, `accident_records_public` (tanpa `photo_path`, dengan `has_photo`), `shortcuts_public`, `community_routes_public`.
+  - Semua view `security_invoker`: RLS jadual asal tetap terpakai kepada pemanggil.
+  - `is_mine` dikira oleh fungsi satu baris SECURITY DEFINER (`report_is_mine` dll.) yang hanya menjawab "milik saya?" untuk `auth.uid()`; tiada `user_id` masuk atau keluar.
+- **App:** semua bacaan menggunakan view dan `is_mine` (kad laporan, "masih ada?", bendera salah guna, tempat, jalan pintas, laluan, kemalangan). Tulis (lapor, undi, padam) kekal pada jadual asal di bawah RLS.
+- **Realtime:** app tidak lagi melanggan baris `traffic_reports`. Jadual `report_events` (`id, report_id, op, changed_at`, tiada `user_id`; dipangkas 1 hari) diisi oleh trigger, dan app membaca laporan yang berubah melalui view.
+- **Gambar awam melalui proksi API:** `GET /api/media/listing-photo/:photoId` dan `/api/media/accident-photo/:recordId` (`server/src/routes/media.ts`, `services/media.ts`).
+  - Server bertanya kepada `public.media_public_path` (service role sahaja): gambar diluluskan, listing live, pengendali diluluskan (atau rekod kemalangan aktif).
+  - Bait distream dari bucket private; tiada URL bertandatangan, redirect atau laluan dalam respons.
+  - Diluluskan: `Cache-Control: public, max-age=300`. Semua penolakan: 404 seragam dengan `no-store`. Log hanya jenis dan status.
+  - Fungsi Netlify menghantar `image/jpeg` dan `image/webp` dalam base64 (`server/src/lib/serverless.ts`); tanpanya bait rosak.
+- **Pemilik dan admin:** laluan gambar melalui `my_listing_photo_paths`, `my_accident_photo_paths` dan `admin_media_paths` (`is_admin()`), kemudian URL bertandatangan seperti dahulu.
+- **Muat naik baharu tanpa ID akaun dalam laluan:**
+  - `listing/<listing_id>/<uuid>.jpg` (polisi Storage menyemak listing milik pemanggil);
+  - `accident/<uuid>.jpg` (trigger menyemak `storage.objects.owner_id` = pemanggil).
+  - Fail lama kekal di laluan lama (pemindahan = P1).
+
+**Langkah 2 (PR berasingan, selepas app ini live ≥24 jam):** migrasi M2 menarik balik SELECT pada `user_id` (dan `path`/`photo_path`); `report_confirmations` hanya undi sendiri; `traffic_reports` dan `report_confirmations` keluar daripada penerbitan Realtime; polisi gambar awam terus ke Storage dibuang. Halaman Privasi tentang ID akaun dikemas kini bersama langkah 2.
+
+**Ujian:**
+- `server/src/routes/media.test.ts` (proksi), `server/src/lib/serverless.test.ts` (binari);
+- `scripts/privacy/local-check.mjs` (Supabase tempatan: REST, RLS, Storage, Realtime, peranan `anon`/A/B/admin/service_role).
+
 ## Deploy dan versi live
 
 - **Versi live:** setiap build menulis `/version.json` (commit dan masa build, daripada `COMMIT_REF` Netlify). Admin memaparkan "Versi app" di bawah halaman, dan pautan muat semula bila laman sudah ada versi lebih baharu.

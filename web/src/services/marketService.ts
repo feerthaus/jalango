@@ -1,6 +1,7 @@
 import { deviceId } from '@/lib/activity';
 import { supabase } from '@/lib/supabase';
-import { listingPhotoUrls, type Listing } from './listingService';
+import { publicPhotoUrl } from '@/lib/mediaUrl';
+import { PHOTO_COLS, type Listing } from './listingService';
 import type { OperatorKind } from './operatorService';
 import { toReportError } from './reportsService';
 
@@ -23,13 +24,13 @@ export interface PublicOperator {
 
 export interface PublicListing extends Listing {
   operator: PublicOperator;
-  /** signed URLs of approved photos, cover first */
+  /** approved photos through the API image proxy (by photo id), cover first */
   photoUrls: string[];
 }
 
 export type ListingAction = 'view' | 'whatsapp' | 'call' | 'directions';
 
-const COLS = 'id,operator_id,user_id,kind,title,description,price,weekend_price,deposit,latitude,longitude,area_label,service_radius_km,details,insurance_expires_on,status,review_note,reviewed_at,approved_hash,created_at,updated_at';
+const COLS = 'id,operator_id,kind,title,description,price,weekend_price,deposit,latitude,longitude,area_label,service_radius_km,details,insurance_expires_on,status,review_note,reviewed_at,approved_hash,created_at,updated_at';
 
 function client() {
   if (!supabase) throw new Error('Tidak bersambung.');
@@ -45,7 +46,6 @@ async function attach(rows: Listing[]): Promise<PublicListing[]> {
   if (error) throw toReportError(error);
   const byId = new Map(((ops ?? []) as PublicOperator[]).map((o) => [o.id, o]));
   const sorted = rows.map((l) => ({ ...l, photos: (l.photos ?? []).slice().sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)) }));
-  const urls = await listingPhotoUrls(sorted.flatMap((l) => (l.photos ?? []).map((p) => p.path)));
   return sorted.flatMap((l) => {
     const operator = byId.get(l.operator_id);
     if (!operator) return [];
@@ -55,14 +55,14 @@ async function attach(rows: Listing[]): Promise<PublicListing[]> {
       weekend_price: num(l.weekend_price),
       deposit: num(l.deposit),
       operator,
-      photoUrls: (l.photos ?? []).flatMap((p) => (urls[p.path] ? [urls[p.path]] : [])),
+      photoUrls: (l.photos ?? []).filter((p) => p.status === 'approved').map((p) => publicPhotoUrl('listing-photo', p.id)),
     }];
   });
 }
 
 /** Live listings from approved operators (RLS only returns those), optionally one kind. */
 export async function fetchPublicListings(kind?: OperatorKind): Promise<PublicListing[]> {
-  let q = client().from('listings').select(`${COLS},photos:listing_photos(id,listing_id,path,position,status,created_at)`).eq('status', 'live');
+  let q = client().from('listings').select(`${COLS},photos:listing_photos(${PHOTO_COLS})`).eq('status', 'live');
   if (kind) q = q.eq('kind', kind);
   const { data, error } = await q.order('updated_at', { ascending: false }).limit(300);
   if (error) throw toReportError(error);
@@ -72,7 +72,7 @@ export async function fetchPublicListings(kind?: OperatorKind): Promise<PublicLi
 export async function fetchPublicListing(id: string): Promise<PublicListing | null> {
   const { data, error } = await client()
     .from('listings')
-    .select(`${COLS},photos:listing_photos(id,listing_id,path,position,status,created_at),blocks:listing_blocks(day)`)
+    .select(`${COLS},photos:listing_photos(${PHOTO_COLS}),blocks:listing_blocks(day)`)
     .eq('id', id)
     .eq('status', 'live')
     .maybeSingle();

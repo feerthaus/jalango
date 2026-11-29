@@ -18,7 +18,7 @@ export function ShortcutCard({ shortcut, onClose }: { shortcut: Shortcut; onClos
   const { applyShortcut, destination } = useRouting();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const mine = user?.id === shortcut.user_id;
+  const mine = Boolean(user) && shortcut.is_mine;
   const myVote = myVotes[shortcut.id];
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -74,7 +74,7 @@ export function ShortcutCard({ shortcut, onClose }: { shortcut: Shortcut; onClos
       </Button>
       <p className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-400">
         <span>{t('Dikongsi oleh pemandu JalanGo. Semak papan tanda — keadaan mungkin berubah.', 'Shared by a JalanGo driver. Check road signs — conditions may change.')}</span>
-        <FlagButton type="shortcut" id={shortcut.id} ownerId={shortcut.user_id} />
+        <FlagButton type="shortcut" id={shortcut.id} isMine={shortcut.is_mine} />
       </p>
     </article>
   );

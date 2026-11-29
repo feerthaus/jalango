@@ -93,7 +93,7 @@ export function AccidentsProvider({ children }: { children: ReactNode }) {
   const add = useCallback(
     async (r: Omit<NewAccidentRecord, 'photoPath'>, photo?: File | null) => {
       const u = requireUser();
-      const photoPath = photo ? await uploadAccidentPhoto(await preparePhoto(photo), u.id) : null;
+      const photoPath = photo ? await uploadAccidentPhoto(await preparePhoto(photo)) : null;
       const created = await createAccidentRecord({ ...r, photoPath }, u.id);
       setRecords((prev) => [created, ...prev]);
       return created;

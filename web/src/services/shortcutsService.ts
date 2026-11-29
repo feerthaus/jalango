@@ -3,7 +3,10 @@ import type { Shortcut } from '@/types';
 import { pathLength, roundPath, simplify, trimEnds, type LngLat } from '@/utils/trace';
 import { toReportError, type Bounds } from './reportsService';
 
-const COLUMNS = 'id,user_id,title,description,avoids,path,start_lat,start_lng,end_lat,end_lng,distance_m,upvotes,downvotes,created_at';
+/** Base columns: the author's account id is never read (P0 privacy fix). */
+const BASE_COLUMNS = 'id,title,description,avoids,path,start_lat,start_lng,end_lat,end_lng,distance_m,upvotes,downvotes,created_at';
+/** Read from the view: same rows, no user_id, plus is_mine for the signed-in person. */
+const COLUMNS = `${BASE_COLUMNS},is_mine`;
 export const SHORTCUT_PRIVACY_TRIM_M = 300;
 export const SHORTCUT_MIN_M = 500;
 export const SHORTCUT_MAX_M = 60_000;
@@ -15,7 +18,7 @@ function client() {
 
 export async function fetchShortcuts(bounds: Bounds, signal?: AbortSignal): Promise<Shortcut[]> {
   let q = client()
-    .from('shortcuts')
+    .from('shortcuts_public')
     .select(COLUMNS)
     .gte('start_lat', bounds.minLat)
     .lte('start_lat', bounds.maxLat)
@@ -71,10 +74,10 @@ export async function createShortcut(s: NewShortcut, userId: string): Promise<Sh
       end_lat: last[1],
       distance_m: Math.round(s.distance),
     })
-    .select(COLUMNS)
+    .select(BASE_COLUMNS)
     .single();
   if (error) throw toReportError(error);
-  return data as Shortcut;
+  return { ...(data as Omit<Shortcut, 'is_mine'>), is_mine: true };
 }
 
 export async function voteShortcut(shortcutId: string, userId: string, vote: 1 | -1): Promise<void> {
