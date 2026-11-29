@@ -5,8 +5,8 @@ import { buildRouteIndex } from './routeProgress';
 
 let n = 0;
 const rec = (lat: number, lng: number, occurred_on: string, over: Partial<AccidentRecord> = {}): AccidentRecord => ({
-  id: `r${n++}`, user_id: 'u', latitude: lat, longitude: lng, occurred_on, time_of_day: 'day', vehicles: ['car'], outcome: 'injured', note: null,
-  source: 'user', photo_path: null, photo_status: 'none', upvotes: 0, downvotes: 0, created_at: '2026-11-01T00:00:00Z', ...over,
+  id: `r${n++}`, is_mine: false, latitude: lat, longitude: lng, occurred_on, time_of_day: 'day', vehicles: ['car'], outcome: 'injured', note: null,
+  source: 'user', has_photo: false, photo_status: 'none', upvotes: 0, downvotes: 0, created_at: '2026-11-01T00:00:00Z', ...over,
 });
 
 // Simpang Taman Seri Dagang (approx.) — six crashes within ~60 m, plus one 2 km away

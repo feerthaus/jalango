@@ -17,7 +17,7 @@ const inland = [...line(KL, [101.97, 4.87], 200), ...line([101.97, 4.87], KB, 20
 const mainRoute = { geometry: { type: 'LineString', coordinates: mainPath }, steps: [] } as unknown as Route;
 
 const cr = (over: Partial<CommunityRoute> = {}): CommunityRoute => ({
-  id: 'r1', user_id: 'u1', title: 'Ikut Gua Musang', via_label: null, note: null, path: inland,
+  id: 'r1', is_mine: false, title: 'Ikut Gua Musang', via_label: null, note: null, path: inland,
   start_lat: KL[1], start_lng: KL[0], end_lat: KB[1], end_lng: KB[0],
   distance_m: 450_000, duration_s: 6 * 3600, driven_at: new Date().toISOString(), upvotes: 3, downvotes: 0, created_at: new Date().toISOString(),
   ...over,

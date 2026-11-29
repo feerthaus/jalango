@@ -4,7 +4,7 @@ import { isVisible, toReportError, validateNewReport } from './reportsService';
 
 const base: TrafficReport = {
   id: 'r1',
-  user_id: 'u1',
+  is_mine: false,
   report_type: 'flood',
   description: null,
   latitude: 3.1,

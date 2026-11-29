@@ -300,9 +300,10 @@ function Photos({ userId, listing, onChange }: { userId: string; listing: Listin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const limit = PHOTO_LIMIT[listing.kind];
-  const key = photos.map((p) => p.path).join('|');
+  const key = photos.map((p) => `${p.id}:${p.path ?? ''}`).join('|');
   useEffect(() => {
-    if (key) void listingPhotoUrls(key.split('|')).then(setUrls);
+    if (key) void listingPhotoUrls(photos).then(setUrls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   const add = async (files: FileList | null) => {
@@ -339,7 +340,7 @@ function Photos({ userId, listing, onChange }: { userId: string; listing: Listin
       <ul className="grid grid-cols-3 gap-2">
         {photos.map((p, i) => (
           <li key={p.id} className="relative aspect-square overflow-hidden rounded-xl bg-ink-100 dark:bg-ink-800">
-            {urls[p.path] && <img src={urls[p.path]} alt="" className="size-full object-cover" />}
+            {urls[p.id] && <img src={urls[p.id]} alt="" className="size-full object-cover" />}
             <span className={cn('absolute left-1 top-1 rounded px-1 text-[10px] font-bold', PHOTO_STATUS[p.status].tone)}>{i === 0 ? '★ ' : ''}{t(PHOTO_STATUS[p.status].text)}</span>
             <div className="absolute inset-x-1 bottom-1 flex justify-between">
               {i > 0 ? (

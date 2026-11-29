@@ -13,6 +13,7 @@ import { fuelRouter } from './routes/fuel.js';
 import { probesRouter } from './routes/probes.js';
 import { accountRouter, feedbackRouter } from './routes/account.js';
 import { poiRouter } from './routes/poi.js';
+import { mediaRouter } from './routes/media.js';
 
 export function createApp() {
   const app = express();
@@ -43,6 +44,8 @@ export function createApp() {
   app.use('/api/geo', rateLimit({ name: 'geo', windowMs: 60_000, max: 120 }), geocodingRouter);
   app.use('/api/fuel', rateLimit({ name: 'fuel', windowMs: 60_000, max: 30 }), fuelRouter);
   app.use('/api/weather', rateLimit({ name: 'weather', windowMs: 60_000, max: 30 }), weatherRouter);
+  // Public photos (approved only), streamed from private storage: a page of listings loads a few dozen
+  app.use('/api/media', rateLimit({ name: 'media', windowMs: 60_000, max: 240 }), mediaRouter);
   app.use('/api/transit', rateLimit({ name: 'transit', windowMs: 60_000, max: 30 }), transitRouter);
   app.use('/api/directions', rateLimit({ name: 'directions', windowMs: 60_000, max: 60 }), directionsRouter);
   app.use('/api/probes', rateLimit({ name: 'probes', windowMs: 60_000, max: 12 }), probesRouter);

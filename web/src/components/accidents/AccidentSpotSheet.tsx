@@ -21,10 +21,12 @@ export function AccidentSpotSheet({ spot, onClose }: { spot: Hotspot; onClose: (
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const photoKey = spot.records.map((r) => (r.photo_status === 'approved' || (user && r.user_id === user.id) ? r.photo_path : null)).filter(Boolean).join('|');
+  const withPhoto = spot.records.filter((r) => r.has_photo || (user && r.is_mine && r.photo_status === 'pending'));
+  const photoKey = withPhoto.map((r) => `${r.id}:${r.photo_status}`).join('|');
   useEffect(() => {
     if (!photoKey) return;
-    void photoUrls(photoKey.split('|')).then(setUrls);
+    void photoUrls(withPhoto).then(setUrls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [photoKey]);
 
   const act = async (fn: () => Promise<void>) => {
@@ -57,10 +59,10 @@ export function AccidentSpotSheet({ spot, onClose }: { spot: Hotspot; onClose: (
             n={spot.records.length - i}
             r={r}
             lang={lang}
-            photo={r.photo_path ? urls[r.photo_path] : undefined}
-            mine={user?.id === r.user_id}
+            photo={urls[r.id]}
+            mine={Boolean(user) && r.is_mine}
             myVote={myVotes[r.id]}
-            canVote={Boolean(user) && user?.id !== r.user_id}
+            canVote={Boolean(user) && !r.is_mine}
             onVote={(v) => act(() => vote(r.id, v))}
             onDelete={() => act(() => remove(r.id))}
           />

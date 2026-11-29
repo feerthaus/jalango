@@ -2,7 +2,10 @@ import { supabase } from '@/lib/supabase';
 import type { CommunityCategory, CommunityPlace, Place } from '@/types';
 import { toReportError, type Bounds } from './reportsService';
 
-const COLUMNS = 'id,user_id,name,category,description,address,latitude,longitude,recommend_count,created_at';
+/** Base columns: the author's account id is never read (P0 privacy fix). */
+const BASE_COLUMNS = 'id,name,category,description,address,latitude,longitude,recommend_count,created_at';
+/** Read from the view: same rows, no user_id, plus is_mine for the signed-in person. */
+const COLUMNS = `${BASE_COLUMNS},is_mine`;
 
 function client() {
   if (!supabase) throw new Error('Community features are not connected yet.');
@@ -11,7 +14,7 @@ function client() {
 
 export async function fetchCommunityPlaces(bounds: Bounds, signal?: AbortSignal): Promise<CommunityPlace[]> {
   let q = client()
-    .from('community_places')
+    .from('community_places_public')
     .select(COLUMNS)
     .gte('latitude', bounds.minLat)
     .lte('latitude', bounds.maxLat)
@@ -48,10 +51,10 @@ export async function createCommunityPlace(p: NewCommunityPlace, userId: string)
       latitude: Math.round(p.latitude * 1e6) / 1e6,
       longitude: Math.round(p.longitude * 1e6) / 1e6,
     })
-    .select(COLUMNS)
+    .select(BASE_COLUMNS)
     .single();
   if (error) throw toReportError(error);
-  return data as CommunityPlace;
+  return { ...(data as Omit<CommunityPlace, 'is_mine'>), is_mine: true };
 }
 
 export async function setRecommendation(placeId: string, userId: string, on: boolean): Promise<void> {

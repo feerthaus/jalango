@@ -9,11 +9,11 @@ import { FLAG_REASONS, flagContent, type FlagContentType, type FlagReason } from
 import { useT } from '@/lib/i18n';
 
 /** Small "Report abuse" link + sheet, for reports, shortcuts and community places. */
-export function FlagButton({ type, id, ownerId }: { type: FlagContentType; id: string; ownerId?: string | null }) {
+export function FlagButton({ type, id, isMine }: { type: FlagContentType; id: string; isMine?: boolean }) {
   const [t] = useT();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  if (user && ownerId && user.id === ownerId) return null;
+  if (user && isMine) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-400 hover:text-red-500">

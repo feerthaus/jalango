@@ -66,7 +66,7 @@ export function useRouteAlerts(): RouteAlertsState {
   useEffect(() => {
     if (!navigating || !user || ask) return;
     const candidate = justPassed(onRoute, along).find(
-      (r) => !asked.current.has(r.report.id) && r.report.user_id !== user.id && !myVotes[r.report.id],
+      (r) => !asked.current.has(r.report.id) && !r.report.is_mine && !myVotes[r.report.id],
     );
     if (!candidate) return;
     asked.current.add(candidate.report.id);

@@ -48,7 +48,8 @@ export interface FoodDetails {
 export interface ListingPhoto {
   id: string;
   listing_id: string;
-  path: string;
+  /** storage path: only for the owner and admins (read through owner/admin functions, never public) */
+  path?: string;
   position: number;
   status: PhotoStatus;
   created_at: string;
@@ -57,7 +58,6 @@ export interface ListingPhoto {
 export interface Listing {
   id: string;
   operator_id: string;
-  user_id: string;
   kind: OperatorKind;
   title: string;
   description: string | null;
@@ -86,8 +86,9 @@ export const PHOTO_LIMIT: Record<OperatorKind, number> = { car_rental: 8, homest
 export const MENU_LIMIT = 25;
 export const LISTING_LIMIT = 10;
 export const LISTINGS_BUCKET = 'listing-photos';
-const COLS = 'id,operator_id,user_id,kind,title,description,price,weekend_price,deposit,latitude,longitude,area_label,service_radius_km,details,insurance_expires_on,status,review_note,reviewed_at,approved_hash,created_at,updated_at';
-const PHOTO_COLS = 'id,listing_id,path,position,status,created_at';
+const COLS = 'id,operator_id,kind,title,description,price,weekend_price,deposit,latitude,longitude,area_label,service_radius_km,details,insurance_expires_on,status,review_note,reviewed_at,approved_hash,created_at,updated_at';
+/** Photo columns anyone may read: no storage path (it can hold an account id; P0 privacy fix). */
+export const PHOTO_COLS = 'id,listing_id,position,status,created_at';
 
 function client() {
   if (!supabase) throw new Error('Not connected.');
@@ -112,7 +113,14 @@ export async function fetchMyListings(operatorId: string): Promise<Listing[]> {
     .eq('operator_id', operatorId)
     .order('created_at');
   if (error) throw toReportError(error);
-  return ((data ?? []) as Listing[]).map(normalize);
+  const list = ((data ?? []) as Listing[]).map(normalize);
+  // the owner's photo paths (for previews and deleting files) come from an owner-only function
+  await Promise.all(list.map(async (l) => {
+    const { data: rows } = await client().rpc('my_listing_photo_paths', { p_listing: l.id });
+    const byId = new Map(((rows ?? []) as { id: string; path: string }[]).map((r) => [r.id, r.path]));
+    l.photos = (l.photos ?? []).map((p) => ({ ...p, path: byId.get(p.id) }));
+  }));
+  return list;
 }
 
 /** Create or update. `status` is what the owner asks for; the database decides (review rules). */
@@ -125,7 +133,7 @@ export async function saveListing(operatorId: string, userId: string, input: Lis
 }
 
 export async function deleteListing(l: Listing): Promise<void> {
-  const paths = (l.photos ?? []).map((p) => p.path);
+  const paths = (l.photos ?? []).flatMap((p) => (p.path ? [p.path] : []));
   const { error } = await client().from('listings').delete().eq('id', l.id);
   if (error) throw toReportError(error);
   if (paths.length) await client().storage.from(LISTINGS_BUCKET).remove(paths);
@@ -133,7 +141,8 @@ export async function deleteListing(l: Listing): Promise<void> {
 
 export async function uploadListingPhoto(userId: string, listingId: string, file: File, position: number): Promise<ListingPhoto> {
   const blob = await preparePhoto(file, 1600);
-  const path = `${userId}/${crypto.randomUUID()}.jpg`;
+  // listing/<listing id>/<random>.jpg: the path never holds the account id
+  const path = `listing/${listingId}/${crypto.randomUUID()}.jpg`;
   const up = await client().storage.from(LISTINGS_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (up.error) throw new Error(up.error.message);
   const { data, error } = await client().from('listing_photos').insert({ listing_id: listingId, user_id: userId, path, position }).select(PHOTO_COLS).single();
@@ -141,13 +150,13 @@ export async function uploadListingPhoto(userId: string, listingId: string, file
     await client().storage.from(LISTINGS_BUCKET).remove([path]);
     throw toReportError(error);
   }
-  return data as ListingPhoto;
+  return { ...(data as ListingPhoto), path };
 }
 
 export async function deleteListingPhoto(p: ListingPhoto): Promise<void> {
   const { error } = await client().from('listing_photos').delete().eq('id', p.id);
   if (error) throw toReportError(error);
-  await client().storage.from(LISTINGS_BUCKET).remove([p.path]);
+  if (p.path) await client().storage.from(LISTINGS_BUCKET).remove([p.path]);
 }
 
 /** Make this photo the cover (position 0) and shift the others after it. */
@@ -157,11 +166,14 @@ export async function makeCover(photos: ListingPhoto[], coverId: string): Promis
   return ordered.map((p, i) => ({ ...p, position: i }));
 }
 
-export async function listingPhotoUrls(paths: string[]): Promise<Record<string, string>> {
-  if (paths.length === 0) return {};
-  const { data, error } = await client().storage.from(LISTINGS_BUCKET).createSignedUrls(paths, 3600);
+/** Owner or admin: short-lived links to photos (any status), by photo id. Photos without a path are skipped. */
+export async function listingPhotoUrls(photos: Pick<ListingPhoto, 'id' | 'path'>[]): Promise<Record<string, string>> {
+  const withPath = photos.filter((p): p is { id: string; path: string } => Boolean(p.path));
+  if (withPath.length === 0) return {};
+  const { data, error } = await client().storage.from(LISTINGS_BUCKET).createSignedUrls(withPath.map((p) => p.path), 3600);
   if (error || !data) return {};
-  return Object.fromEntries(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+  const byPath = new Map(data.flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as const] : [])));
+  return Object.fromEntries(withPath.flatMap((p) => (byPath.has(p.path) ? [[p.id, byPath.get(p.path)!] as const] : [])));
 }
 
 export async function setBlocked(listingId: string, day: string, blocked: boolean): Promise<void> {
@@ -186,9 +198,18 @@ export async function fetchListingsForReview(): Promise<ListingForReview[]> {
     .order('updated_at')
     .limit(200);
   if (error) throw toReportError(error);
-  return ((data ?? []) as unknown as ListingForReview[])
+  const list = ((data ?? []) as unknown as ListingForReview[])
     .map((l) => ({ ...normalize(l), operator: l.operator }))
     .filter((l) => l.status === 'pending' || (l.photos ?? []).some((p) => p.status === 'pending'));
+  // photo paths for review come from an admin-only function
+  const ids = list.flatMap((l) => (l.photos ?? []).map((p) => p.id));
+  if (ids.length) {
+    const { data: rows, error: e2 } = await client().rpc('admin_media_paths', { p_kind: 'listing', p_ids: ids });
+    if (e2) throw toReportError(e2);
+    const byId = new Map(((rows ?? []) as { id: string; path: string }[]).map((r) => [r.id, r.path]));
+    for (const l of list) l.photos = (l.photos ?? []).map((p) => ({ ...p, path: byId.get(p.id) }));
+  }
+  return list;
 }
 
 export async function reviewListing(id: string, approve: boolean, note?: string): Promise<void> {

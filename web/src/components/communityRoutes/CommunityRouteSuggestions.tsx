@@ -115,7 +115,7 @@ export function CommunityRouteSuggestions() {
           const r = sg.route;
           const faster = selectedRoute && index ? mainRouteSeconds(index, selectedRoute.durationSeconds, sg) - r.duration_s : 0;
           const d = daysAgo(r.driven_at);
-          const mine = user?.id === r.user_id;
+          const mine = Boolean(user) && r.is_mine;
           return (
             <li key={r.id} className="rounded-xl bg-white p-2.5 dark:bg-ink-800">
               <div className="flex items-start gap-2">

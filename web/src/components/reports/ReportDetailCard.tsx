@@ -22,7 +22,7 @@ export function ReportDetailCard({ report, onClose }: { report: TrafficReport; o
   const [error, setError] = useState<string | null>(null);
   const meta = reportMeta(report.report_type);
   const Icon = meta.icon;
-  const mine = user?.id === report.user_id;
+  const mine = Boolean(user) && report.is_mine;
   const myVote = myVotes[report.id];
   const distance = fix ? haversineMeters(fix.coordinates, { lat: report.latitude, lng: report.longitude }) : null;
 
@@ -85,7 +85,7 @@ export function ReportDetailCard({ report, onClose }: { report: TrafficReport; o
 
       <p className="mt-3 flex items-center justify-between gap-2 text-[11px] text-ink-400">
         <span>{t('Laporan komuniti pengguna JalanGo — tidak disahkan oleh pihak berkuasa.', 'Community report from JalanGo users — not verified by authorities.')}</span>
-        <FlagButton type="report" id={report.id} ownerId={report.user_id} />
+        <FlagButton type="report" id={report.id} isMine={report.is_mine} />
       </p>
 
       {error && (

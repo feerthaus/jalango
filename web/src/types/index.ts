@@ -154,7 +154,8 @@ export type ReportStatus = 'active' | 'resolved' | 'expired' | 'removed';
 
 export interface TrafficReport {
   id: string;
-  user_id: string;
+  /** true when the signed-in person wrote it (computed by the database; the author's account id is never sent) */
+  is_mine: boolean;
   report_type: ReportType;
   description: string | null;
   latitude: number;
@@ -205,7 +206,8 @@ export interface Trip {
 
 export interface Shortcut {
   id: string;
-  user_id: string;
+  /** true when the signed-in person wrote it (computed by the database; the author's account id is never sent) */
+  is_mine: boolean;
   title: string;
   description: string | null;
   avoids: string | null;
@@ -226,7 +228,8 @@ export type CommunityCategory = 'food' | 'cafe' | 'attraction' | 'nature' | 'sta
 
 export interface CommunityPlace {
   id: string;
-  user_id: string;
+  /** true when the signed-in person wrote it (computed by the database; the author's account id is never sent) */
+  is_mine: boolean;
   name: string;
   category: CommunityCategory;
   description: string | null;
@@ -240,7 +243,8 @@ export interface CommunityPlace {
 /** A long-distance alternative another driver actually took (mirrors `community_routes`). */
 export interface CommunityRoute {
   id: string;
-  user_id: string;
+  /** true when the signed-in person wrote it (computed by the database; the author's account id is never sent) */
+  is_mine: boolean;
   title: string;
   via_label: string | null;
   note: string | null;
@@ -262,7 +266,8 @@ export type AccidentVehicle = 'motorcycle' | 'car' | 'lorry' | 'bus' | 'van' | '
 export type AccidentOutcome = 'no_injury' | 'injured' | 'fatal' | 'unknown';
 export interface AccidentRecord {
   id: string;
-  user_id: string;
+  /** true when the signed-in person wrote it (computed by the database; the author's account id is never sent) */
+  is_mine: boolean;
   latitude: number;
   longitude: number;
   /** YYYY-MM-DD (Malaysia date) */
@@ -272,7 +277,8 @@ export interface AccidentRecord {
   outcome: AccidentOutcome;
   note: string | null;
   source: 'user' | 'live_report';
-  photo_path: string | null;
+  /** an approved photo can be shown (served by the API by record id; the storage path is never sent) */
+  has_photo: boolean;
   photo_status: 'none' | 'pending' | 'approved' | 'rejected';
   upvotes: number;
   downvotes: number;

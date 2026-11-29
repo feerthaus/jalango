@@ -78,7 +78,7 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
           {pick?.description && <p className="mt-1 text-sm">“{pick.description}”</p>}
           {pick && (
             <div className="mt-1">
-              <FlagButton type="place" id={pick.id} ownerId={pick.user_id} />
+              <FlagButton type="place" id={pick.id} isMine={pick.is_mine} />
             </div>
           )}
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-500 dark:text-ink-400">
@@ -116,7 +116,7 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
           <Button
             variant={picked ? 'primary' : 'secondary'}
             aria-pressed={picked}
-            disabled={!user || pick.user_id === user.id}
+            disabled={!user || pick.is_mine}
             onClick={() => void community.toggleRecommend(pick.id).catch(() => {})}
             title={!user ? t('Log masuk untuk syorkan', 'Sign in to recommend') : undefined}
           >

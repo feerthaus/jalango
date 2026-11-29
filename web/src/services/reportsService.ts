@@ -9,7 +9,11 @@ import type { ConfirmationType, NewReport, TrafficReport } from '@/types';
  */
 
 export const DESCRIPTION_MAX = 280;
-const COLUMNS = 'id,user_id,report_type,description,latitude,longitude,status,confirm_count,resolve_count,expires_at,created_at,updated_at,flood_passable';
+/** Base columns (no author account id: it is never read, see the P0 privacy fix). */
+const BASE_COLUMNS = 'id,report_type,description,latitude,longitude,status,confirm_count,resolve_count,expires_at,created_at,updated_at,flood_passable';
+/** Reports are read from this view: the same rows, no user_id, plus is_mine for the signed-in person. */
+const VIEW = 'traffic_reports_public';
+const COLUMNS = `${BASE_COLUMNS},is_mine`;
 
 export class ReportError extends Error {
   constructor(
@@ -58,7 +62,7 @@ export interface Bounds {
 /** Floods reported as impassable in an area (routes go around them). */
 export async function fetchImpassableFloods(bounds: Bounds, signal?: AbortSignal): Promise<TrafficReport[]> {
   let q = client()
-    .from('traffic_reports')
+    .from(VIEW)
     .select(COLUMNS)
     .eq('status', 'active')
     .eq('report_type', 'flood')
@@ -77,7 +81,7 @@ export async function fetchImpassableFloods(bounds: Bounds, signal?: AbortSignal
 
 export async function fetchActiveReports(bounds: Bounds, signal?: AbortSignal): Promise<TrafficReport[]> {
   let q = client()
-    .from('traffic_reports')
+    .from(VIEW)
     .select(COLUMNS)
     .eq('status', 'active')
     .gt('expires_at', new Date().toISOString())
@@ -123,10 +127,18 @@ export async function submitReport(r: NewReport, userId: string): Promise<Traffi
       longitude: Math.round(r.coordinates.lng * 1e6) / 1e6,
       ...(r.type === 'flood' && typeof r.floodPassable === 'boolean' ? { flood_passable: r.floodPassable } : {}),
     })
-    .select(COLUMNS)
+    .select(BASE_COLUMNS)
     .single();
   if (error) throw toReportError(error);
-  return data as TrafficReport;
+  return { ...(data as Omit<TrafficReport, 'is_mine'>), is_mine: true };
+}
+
+/** Reports by id from the view (missing = removed, expired from view rules, or deleted). */
+export async function fetchReportsByIds(ids: string[]): Promise<TrafficReport[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await client().from(VIEW).select(COLUMNS).in('id', ids.slice(0, 100));
+  if (error) throw toReportError(error);
+  return (data ?? []) as TrafficReport[];
 }
 
 export async function voteOnReport(reportId: string, userId: string, type: ConfirmationType): Promise<void> {
@@ -143,21 +155,46 @@ export type ReportChange =
   | { kind: 'upsert'; report: TrafficReport }
   | { kind: 'delete'; id: string };
 
-/** Live INSERT/UPDATE/DELETE events for traffic_reports. Returns an unsubscribe function. */
+/** How long change notices are collected before the changed reports are read (one query for a burst). */
+const EVENT_BATCH_MS = 600;
+
+/**
+ * Live changes to reports. Realtime only sends "report X changed" notices
+ * (report_events: id, op, time; never the row or its author); the changed
+ * reports are then read from the protected view. A report the view no longer
+ * returns (deleted, removed, expired) is dropped. Returns an unsubscribe function.
+ */
 export function subscribeToReports(onChange: (c: ReportChange) => void, onStatus: (live: boolean) => void): () => void {
   if (!supabase) return () => {};
+  let pending = new Set<string>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let closed = false;
+  const flush = async () => {
+    timer = null;
+    const ids = [...pending];
+    pending = new Set();
+    try {
+      const rows = await fetchReportsByIds(ids);
+      if (closed) return;
+      const found = new Set(rows.map((r) => r.id));
+      for (const report of rows) onChange({ kind: 'upsert', report });
+      for (const id of ids) if (!found.has(id)) onChange({ kind: 'delete', id });
+    } catch {
+      /* the next area reload catches up */
+    }
+  };
   const channel: RealtimeChannel = supabase
-    .channel('jalango-traffic-reports')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'traffic_reports' }, (payload) => {
-      if (payload.eventType === 'DELETE') {
-        const id = (payload.old as { id?: string }).id;
-        if (id) onChange({ kind: 'delete', id });
-      } else {
-        onChange({ kind: 'upsert', report: payload.new as TrafficReport });
-      }
+    .channel('jalango-report-events')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'report_events' }, (payload) => {
+      const id = (payload.new as { report_id?: string }).report_id;
+      if (!id) return;
+      pending.add(id);
+      timer ??= setTimeout(() => void flush(), EVENT_BATCH_MS);
     })
     .subscribe((status) => onStatus(status === 'SUBSCRIBED'));
   return () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
     void supabase?.removeChannel(channel);
   };
 }

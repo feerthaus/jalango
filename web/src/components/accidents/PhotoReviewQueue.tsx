@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatDay, outcomeLabel, vehicleLabel } from '@/lib/accidentLabels';
-import { fetchPendingPhotos, photoUrls, reviewAccidentPhoto } from '@/services/accidentService';
+import { adminPhotoUrls, fetchPendingPhotos, reviewAccidentPhoto } from '@/services/accidentService';
 import type { AccidentRecord } from '@/types';
 
 /** Admin: approve or reject accident photos before anyone else sees them. */
@@ -18,7 +18,7 @@ export function PhotoReviewQueue() {
     fetchPendingPhotos()
       .then(async (list) => {
         setItems(list);
-        setUrls(await photoUrls(list.map((r) => r.photo_path!).filter(Boolean)));
+        setUrls(await adminPhotoUrls(list.map((r) => r.id)));
       })
       .catch((e: Error) => setError(e.message));
   }, []);
@@ -52,8 +52,8 @@ export function PhotoReviewQueue() {
       <ul className="space-y-3">
         {items.map((r) => (
           <li key={r.id} className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
-            {r.photo_path && urls[r.photo_path] ? (
-              <img src={urls[r.photo_path]} alt="Gambar untuk disemak" className="max-h-80 w-full rounded-xl object-contain" />
+            {urls[r.id] ? (
+              <img src={urls[r.id]} alt="Gambar untuk disemak" className="max-h-80 w-full rounded-xl object-contain" />
             ) : (
               <p className="text-xs text-ink-500">Gambar tidak dapat dimuat.</p>
             )}
