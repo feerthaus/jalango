@@ -284,3 +284,29 @@ export interface AccidentRecord {
   downvotes: number;
   created_at: string;
 }
+
+/** Safety & Alert: an approximate risky area from a public source, entered by admins. */
+export type AreaAlertKind = 'blackspot' | 'incident' | 'road_closure' | 'flood' | 'landslide' | 'roadworks';
+
+export interface AreaAlert {
+  id: string;
+  kind: AreaAlertKind;
+  title_ms: string;
+  title_en: string | null;
+  note: string | null;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+  source_name: string;
+  source_url: string | null;
+  /** YYYY-MM-DD */
+  source_date: string;
+  incidents: number;
+  fatal: number;
+  valid_until: string | null;
+  status: 'active' | 'hidden';
+  confirm_count: number;
+  deny_count: number;
+  last_confirmed_at: string | null;
+  created_at: string;
+}
