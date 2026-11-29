@@ -1,9 +1,9 @@
 import { AlertTriangle, ArrowLeft, BadgeCheck, Car, Coins, Footprints, Megaphone, Waves, Gauge, LocateFixed, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, TrainFront, Utensils } from 'lucide-react';
 import { useMyVehicle } from '@/lib/vehicle';
 import { tollEstimate } from '@/utils/tripCost';
-import { WeatherWarningBanner } from '@/components/weather/WeatherWarningBanner';
 import { useWeatherWarnings } from '@/hooks/useWeatherWarnings';
-import { stateAt } from '@/utils/malaysiaState';
+import { useRouteRisk } from '@/hooks/useRouteRisk';
+import { RouteRiskCard } from './RouteRiskCard';
 import { Button } from '@/components/ui/Button';
 import { DemoBadge } from '@/components/ui/DemoBadge';
 import { useReports } from '@/contexts/ReportsContext';
@@ -42,6 +42,8 @@ export function RoutePanel() {
   const { status, destination, routes, selectedIndex, selectRoute, mode, notice, avoidedFloods, error, avoidTolls, walking, setAvoidTolls, startNavigation, clearRoute, retry } = useRouting();
   const { fix } = useLocation();
   const weather = useWeatherWarnings();
+  // Route risk summary for the selected driving route (before Start)
+  const routeRisk = useRouteRisk(status === 'ready' ? (routes[selectedIndex] ?? null) : null, weather);
   const [travel, setTravel] = useState<'car' | 'train'>('car');
   // Ask for trains as soon as a long trip is planned, so the "Tren" tab opens instantly
   const far = Boolean(!walking && fix && destination && mode !== 'demo' && haversineMeters(fix.coordinates, destination.coordinates) >= TRAIN_FROM_M);
@@ -147,7 +149,7 @@ export function RoutePanel() {
                 </span>
               </div>
             )}
-            <WeatherWarningBanner className="mb-2" warnings={weather} states={[fix ? stateAt(fix.coordinates) : null, stateAt(destination.coordinates)]} />
+            <RouteRiskCard className="mb-2" state={routeRisk} />
             {avoidedFloods > 0 && (
               <p className="mb-2 flex items-start gap-2 rounded-xl bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
                 <Waves className="mt-0.5 size-4 shrink-0" />
