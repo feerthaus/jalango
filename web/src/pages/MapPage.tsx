@@ -158,8 +158,9 @@ export function MapPage() {
             <LiveShareBanner />
             <WeatherWarningBanner warnings={weather} states={[hereState]} />
             {!transitTrip && <FeedbackReplyCard />}
-            {!transitTrip && <NearbyCheckCard />}
-            {!transitTrip && <NearbyPoiCheckCard />}
+            {/* Questions and "Sekitar sini" wait while a place, report or shortcut card is open: they would cover it on a phone */}
+            {!transitTrip && !cardOpen && <NearbyCheckCard />}
+            {!transitTrip && !cardOpen && <NearbyPoiCheckCard />}
             {/* During a train/bus trip, only what matters on the way: the trip panel has the room */}
             {!transitTrip && <ConvoyBanner />}
             {!transitTrip && <ItineraryChip />}

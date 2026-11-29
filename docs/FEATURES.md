@@ -574,6 +574,7 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
 - **Senarai** (`/api/geo/around`, fungsi `places_around`, migrasi `20261210000000_places_around.sql`, pelayan sahaja): data JalanGo sahaja dalam 3 km: **cadangan komuniti** dahulu ("Disyorkan N orang"), kemudian tempat **"Disahkan N orang"**, kemudian yang terdekat. Tempat dilaporkan tutup tidak dipaparkan. Percuma (tiada panggilan Mapbox atau AI). **Tiada rating atau ulasan**, dan tiada yang direka.
 - **"Tanya pembantu AI"** (log masuk): pembantu kini ada alat `places_around`, dan hanya menyebut apa yang JalanGo tahu (disyorkan / disahkan N orang); tidak menggelar tempat "sedap"/"popular" dan tidak mereka rating, harga atau waktu buka.
 - **Label lebih jelas:** "Masih beroperasi" / "Sudah tutup terus" (bukan "Masih buka", yang boleh disangka "buka sekarang").
+- **Tidak bertindih dengan kad tempat (29 Nov):** kad soalan "Adakah … di sini?" dan "Nak tahu apa ada sekitar sini?" disembunyikan bila kad tempat, laporan atau jalan pintas sedang dibuka, dan muncul semula selepas kad itu ditutup (dahulu kad itu menutup tajuk kad tempat di telefon).
 
 ## Privasi: ID akaun tidak didedahkan (P0, langkah 1: M1 + app)
 
