@@ -596,7 +596,7 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
   - `accident/<uuid>.jpg` (trigger menyemak `storage.objects.owner_id` = pemanggil).
   - Fail lama kekal di laluan lama (pemindahan = P1).
 
-**Langkah 2 (PR berasingan, selepas app ini live ≥24 jam):** migrasi M2 menarik balik SELECT pada `user_id` (dan `path`/`photo_path`); `report_confirmations` hanya undi sendiri; `traffic_reports` dan `report_confirmations` keluar daripada penerbitan Realtime; polisi gambar awam terus ke Storage dibuang. Halaman Privasi tentang ID akaun dikemas kini bersama langkah 2.
+**Langkah 2 (migrasi `20261212000000_privacy_m2.sql`, dijalankan atas arahan pemilik 29 Nov 2026, ~1 jam selepas langkah 1 live):** migrasi M2 menarik balik SELECT pada `user_id` (dan `path`/`photo_path`); `report_confirmations` hanya undi sendiri; `traffic_reports` dan `report_confirmations` keluar daripada penerbitan Realtime; polisi gambar awam terus ke Storage dibuang. Halaman Privasi: nama, email dan ID akaun tidak boleh dibaca bersama kandungan; undi hanya jumlah. **Undur:** `supabase/rollback/20261212000000_privacy_m2_rollback.sql` (bukan migrasi; diuji tempatan, membuka semula akses lama, tiada data berubah).
 
 **Ujian:**
 - `server/src/routes/media.test.ts` (proksi), `server/src/lib/serverless.test.ts` (binari);
