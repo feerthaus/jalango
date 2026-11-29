@@ -323,6 +323,42 @@ Keputusan pemilik (30 Nov 2026): Safety & Alert System dikeluarkan daripada KIV.
 - `services/reportsService.ts` (`fetchActiveReportsIn`)
 - Ujian: `utils/routeRisk.test.ts`
 
+## Safety & Alert Fasa 2: Peringatan kawasan (30 Nov 2026)
+Keputusan pemilik (30 Nov 2026): data daripada akhbar, laman web dan media sosial boleh digunakan walaupun tidak tepat, asalkan ia dipaparkan sebagai **peringatan anggaran** bersama sumber, dan pengguna boleh mengesahkannya.
+- **Admin → Peringatan:**
+  - borang: jenis, tajuk BM/EN, lokasi ("lat, lng" atau pautan Google Maps), jejari 0.1–20 km, sumber, pautan, tarikh sumber, bilangan kejadian, maut, tarikh tamat (pilihan) dan nota;
+  - senarai semua peringatan, dengan butang sorok/papar dan padam;
+  - hanya sumber awam. Jangan masukkan nama mangsa, nombor plat atau gambar.
+- **Jenis:** kawasan kerap kemalangan, kejadian dilaporkan, jalan ditutup, kawasan banjir, tanah runtuh, kerja jalan.
+- **Kad Risiko laluan:**
+  - laluan yang melalui kawasan itu (titik laluan dalam jejari, atau garis laluan memotong bulatan) menunjukkan "N kawasan peringatan";
+  - butirannya: jenis, tajuk, "anggaran, X km dari mula", bilangan kejadian, kes maut, sumber (pautan) dan tarikh;
+  - butang **"Masih berlaku? Ya / Tidak"**.
+  - **Tahap:** jalan ditutup dan tanah runtuh = **tinggi**; jenis lain = **berhati-hati**, kerana lokasinya anggaran.
+- **Semasa navigasi:**
+  - banner kuning "Kawasan kerap kemalangan · 1.2 km" (atau "anda di kawasan ini");
+  - getaran, dan suara sekali ~700 m sebelum masuk: "Peringatan: kawasan kerap kemalangan di hadapan, Lebuhraya Karak. Pandu berhati-hati.";
+  - selepas keluar dari kawasan, soalan "Tadi melalui: … Masih berlaku? Ya / Tidak" dipaparkan selama 20 s.
+- **Pengesahan pengguna:**
+  - satu undi bagi setiap akaun bagi setiap peringatan; boleh ditukar;
+  - hanya jumlah yang awam;
+  - **5 "Tidak" atau lebih, dan melebihi dua kali bilangan "Ya"**, menyorok peringatan itu sehingga admin memaparkannya semula.
+- **Pangkalan data:** migrasi `20261214000000_area_alerts.sql` (tambahan sahaja):
+  - `area_alerts`: orang awam boleh baca yang aktif dan belum tamat; hanya admin (2FA) boleh menulis; kaunter hanya ditulis oleh trigger;
+  - `area_alert_votes`: RLS, baca undi sendiri sahaja; `anon` tiada akses; pengguna yang disekat tidak boleh mengundi;
+  - ujian tempatan: `scripts/safety/area_alerts_local_test.sql` (11/11 lulus pada Supabase tempatan).
+- **Privasi:** halaman Privasi menyebut pengesahan "Masih berlaku?" sebagai kandungan yang anda kongsi (tarikh 30 Nov 2026). Laluan dan lokasi tidak dihantar.
+
+**Kod:**
+- `services/areaAlertsService.ts`
+- `lib/areaAlertKinds.ts`
+- `utils/routeRisk.ts` (`areasOnRoute`)
+- `hooks/useAreaAlertsNav.ts`
+- `components/areaAlerts/AreaAlertVote.tsx`, `AreaAlertBanner.tsx`
+- `components/admin/AreaAlertsPanel.tsx`
+- `RouteRiskCard.tsx`, `NavigationHud.tsx`
+- Ujian: `routeRisk.test.ts`, `areaAlertKinds.test.ts`
+
 ## Komuniti
 
 - **Carian yang belajar:** hasil yang namanya ada semua perkataan ditaip keluar dulu; sinonim tempatan terbina (ktm → stesen ktmb, lrt/mrt → stesen, hosp → hospital, rnr → r&r, masjid → mosque) dicuba bila hasil teratas tak padan, kemudian OpenStreetMap.

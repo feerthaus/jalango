@@ -6,6 +6,8 @@ import { laneSentence, usableLanes } from '@/utils/laneSentence';
 import { RoadShields } from './RoadShields';
 import { TollBanner } from './TollBanner';
 import { AccidentAlertBanner } from '@/components/accidents/AccidentAlertBanner';
+import { AreaAlertBanner } from '@/components/areaAlerts/AreaAlertBanner';
+import { useAreaAlertsNav } from '@/hooks/useAreaAlertsNav';
 import { useVoiceAlerts, useVoiceLang } from '@/hooks/useVoiceAlerts';
 import { useSpeedAlert } from '@/hooks/useSpeedLimit';
 import { displayInstruction, maneuverTarget, shortInstruction, turnAtSignal } from '@/utils/voiceInstructions';
@@ -52,6 +54,7 @@ export function NavigationHud() {
   const [alongOpen, setAlongOpen] = useState(false);
   const alerts = useRouteAlerts();
   const accidentAlert = useAccidentAlerts();
+  const areaAlert = useAreaAlertsNav();
   const tollAlert = useTollAlerts();
   const wake = useWakeLock(status === 'navigating');
   useVoiceGuidance();
@@ -178,6 +181,7 @@ export function NavigationHud() {
         {!showSteps && <AlongLayerChip onOpen={() => setAlongOpen(true)} />}
         {!showSteps && <ResumeToast />}
         {!showSteps && accidentAlert && <AccidentAlertBanner alert={accidentAlert} />}
+        {!showSteps && (areaAlert.next || areaAlert.ask) && <AreaAlertBanner state={areaAlert} />}
         {!showSteps && tollAlert && <TollBanner alert={tollAlert} />}
         {!showSteps && <RouteAlerts alerts={alerts} />}
       </div>

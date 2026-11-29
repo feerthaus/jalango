@@ -1,4 +1,4 @@
-import { Cctv, ChevronDown, CloudLightning, CloudRain, LoaderCircle, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Cctv, ChevronDown, CloudLightning, CloudRain, ExternalLink, LoaderCircle, MapPinned, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -6,6 +6,8 @@ import { reportMeta, typeLabel } from '@/lib/reportTypes';
 import { formatDistance } from '@/utils/geo';
 import { STATE_NAMES } from '@/utils/malaysiaState';
 import type { RouteRiskState } from '@/hooks/useRouteRisk';
+import { AREA_KIND_LABEL, areaTitle } from '@/lib/areaAlertKinds';
+import { AreaAlertVote } from '@/components/areaAlerts/AreaAlertVote';
 
 const TONE = {
   clear: 'bg-jade-500/10 text-jade-800 dark:text-jade-200',
@@ -48,6 +50,7 @@ export function RouteRiskCard({ state, className }: { state: RouteRiskState; cla
   }
   const reportTotal = risk.reports.reduce((n, g) => n + g.count, 0);
   if (reportTotal) bits.push(t(`${reportTotal} laporan`, `${reportTotal} report${reportTotal > 1 ? 's' : ''}`));
+  if (risk.areas.length) bits.push(t(`${risk.areas.length} kawasan peringatan`, `${risk.areas.length} warning area${risk.areas.length > 1 ? 's' : ''}`));
   if (risk.hotspots.count) bits.push(t(`${risk.hotspots.count} titik hitam`, `${risk.hotspots.count} black spot${risk.hotspots.count > 1 ? 's' : ''}`));
   if (risk.cameras) bits.push(t(`${risk.cameras} kamera AWAS`, `${risk.cameras} AWAS camera${risk.cameras > 1 ? 's' : ''}`));
 
@@ -91,6 +94,30 @@ export function RouteRiskCard({ state, className }: { state: RouteRiskState; cla
               </p>
             );
           })}
+          {risk.areas.map(({ area, enter }) => (
+            <div key={area.id} className="flex items-start gap-2">
+              <MapPinned className="mt-0.5 size-3.5 shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p>
+                  <b>{t(AREA_KIND_LABEL[area.kind].ms, AREA_KIND_LABEL[area.kind].en)}</b> · {areaTitle(area, lang)} · {t(`anggaran, ${formatDistance(enter)} dari mula`, `approximate, ${formatDistance(enter)} from the start`)}
+                </p>
+                <p className="opacity-80">
+                  {t(`${area.incidents} kejadian dilaporkan`, `${area.incidents} incident${area.incidents > 1 ? 's' : ''} reported`)}
+                  {area.fatal > 0 && t(` · ${area.fatal} maut`, ` · ${area.fatal} fatal`)} · {t('Sumber:', 'Source:')}{' '}
+                  {area.source_url ? (
+                    <a href={area.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline">
+                      {area.source_name} <ExternalLink className="size-3" />
+                    </a>
+                  ) : (
+                    area.source_name
+                  )}
+                  {' · '}
+                  {area.source_date}
+                </p>
+                <AreaAlertVote alert={area} compact />
+              </div>
+            </div>
+          ))}
           {risk.hotspots.count > 0 && (
             <p className="flex items-start gap-2">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
@@ -111,8 +138,8 @@ export function RouteRiskCard({ state, className }: { state: RouteRiskState; cla
           {partial && <p className="font-semibold">{t('Sebahagian data tidak dapat dimuat. Ringkasan ini mungkin tidak lengkap.', 'Some data couldn’t be loaded. This summary may be incomplete.')}</p>}
           <p className="opacity-80">
             {t(
-              'Berdasarkan amaran MetMalaysia, laporan komuniti yang masih aktif dan data kamera OpenStreetMap. Ia bukan jaminan keselamatan: sentiasa ikut keadaan sebenar jalan.',
-              'Based on MetMalaysia warnings, active community reports and OpenStreetMap camera data. It is not a safety guarantee: always follow the real road conditions.',
+              'Berdasarkan amaran MetMalaysia, laporan komuniti yang masih aktif, peringatan kawasan daripada sumber awam (lokasi anggaran) dan data kamera OpenStreetMap. Ia bukan jaminan keselamatan: sentiasa ikut keadaan sebenar jalan.',
+              'Based on MetMalaysia warnings, active community reports, warning areas from public sources (approximate locations) and OpenStreetMap camera data. It is not a safety guarantee: always follow the real road conditions.',
             )}
           </p>
         </div>

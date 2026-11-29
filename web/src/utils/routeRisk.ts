@@ -1,6 +1,7 @@
-import type { Coordinates, ReportType, TrafficReport } from '@/types';
+import type { AreaAlert, Coordinates, ReportType, TrafficReport } from '@/types';
 import type { WeatherWarning } from '@/services/weatherService';
 import { hotspotsOnRoute, type Hotspot } from './accidentHotspots';
+import { haversineMeters } from './geo';
 import { stateAt, type StateCode } from './malaysiaState';
 import { projectOnRoute, type RouteIndex } from './routeProgress';
 import { reportsOnRoute } from './routeAlerts';
@@ -50,6 +51,47 @@ export interface RiskReportGroup {
   firstAlong: number;
 }
 
+export interface AreaOnRoute {
+  area: AreaAlert;
+  /** metres from the route start where the route first enters the area */
+  enter: number;
+  /** metres from the route start where it last leaves it */
+  exit: number;
+}
+
+/** Area alerts the route passes through (any route point inside the area's radius), in driving order. */
+export function areasOnRoute(index: RouteIndex, areas: AreaAlert[]): AreaOnRoute[] {
+  const out: AreaOnRoute[] = [];
+  if (index.coords.length < 2) return out;
+  for (const area of areas) {
+    const c = { lat: area.latitude, lng: area.longitude };
+    let enter = -1;
+    let exit = -1;
+    for (let i = 0; i < index.coords.length; i++) {
+      const [lng, lat] = index.coords[i];
+      if (haversineMeters(c, { lat, lng }) <= area.radius_m) {
+        if (enter < 0) enter = index.cum[i];
+        exit = index.cum[i];
+      }
+    }
+    // Long segments (straight highways) can cross an area with few or no vertices
+    // inside it: use the closest point on the route and the chord through the circle.
+    const p = projectOnRoute(index, c);
+    if (p.offset <= area.radius_m) {
+      const half = Math.sqrt(area.radius_m ** 2 - p.offset ** 2);
+      const a = Math.max(0, p.along - half);
+      const b = Math.min(index.total, p.along + half);
+      enter = enter < 0 ? a : Math.min(enter, a);
+      exit = exit < 0 ? b : Math.max(exit, b);
+    }
+    if (enter >= 0) out.push({ area, enter, exit });
+  }
+  return out.sort((a, b) => a.enter - b.enter);
+}
+
+/** Closures and landslides block the road: those are high risk. The rest are approximate warnings. */
+export const AREA_HIGH: AreaAlert['kind'][] = ['road_closure', 'landslide'];
+
 export interface RouteRisk {
   level: RiskLevel;
   states: StateCode[];
@@ -59,6 +101,8 @@ export interface RouteRisk {
   reports: RiskReportGroup[];
   hotspots: { count: number; fatal: number };
   cameras: number;
+  /** approximate areas from public sources (admin-entered), in driving order */
+  areas: AreaOnRoute[];
 }
 
 const WEATHER_ORDER = { bad_weather: 0, rain: 1, thunderstorm: 2 } as const;
@@ -69,10 +113,11 @@ export interface RiskInput {
   reports: TrafficReport[];
   hotspots: Hotspot[];
   cameras: Coordinates[];
+  areas?: AreaAlert[];
   now?: number;
 }
 
-export function assessRouteRisk({ index, warnings, reports, hotspots, cameras, now = Date.now() }: RiskInput): RouteRisk {
+export function assessRouteRisk({ index, warnings, reports, hotspots, cameras, areas = [], now = Date.now() }: RiskInput): RouteRisk {
   const states = statesAlongRoute(index);
 
   const weather = warnings
@@ -96,12 +141,16 @@ export function assessRouteRisk({ index, warnings, reports, hotspots, cameras, n
 
   const cams = index.coords.length >= 2 ? cameras.filter((c) => projectOnRoute(index, c).offset <= CAMERA_ON_ROUTE_M).length : 0;
 
+  const liveAreas = areas.filter((a) => a.status === 'active' && (!a.valid_until || Date.parse(a.valid_until) > now));
+  const onAreas = areasOnRoute(index, liveAreas);
+
   const high =
     weather.some((w) => w.warning.kind === 'bad_weather') ||
-    grouped.some((g) => g.type === 'road_closure' || (g.type === 'flood' && g.impassable > 0));
-  const caution = weather.length > 0 || grouped.length > 0 || hot.count > 0;
+    grouped.some((g) => g.type === 'road_closure' || (g.type === 'flood' && g.impassable > 0)) ||
+    onAreas.some((a) => AREA_HIGH.includes(a.area.kind));
+  const caution = weather.length > 0 || grouped.length > 0 || hot.count > 0 || onAreas.length > 0;
 
-  return { level: high ? 'high' : caution ? 'caution' : 'clear', states, weather, reports: grouped, hotspots: hot, cameras: cams };
+  return { level: high ? 'high' : caution ? 'caution' : 'clear', states, weather, reports: grouped, hotspots: hot, cameras: cams, areas: onAreas };
 }
 
 /** A route's bounding box plus a margin (km), to fetch only the data near it. */

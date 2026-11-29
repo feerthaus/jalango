@@ -147,3 +147,47 @@ describe('routeBounds', () => {
     expect(b.maxLat - 3.14).toBeCloseTo(1 / 111, 3);
   });
 });
+
+describe('area alerts on the route', () => {
+  const area = (id: string, lat: number, lng: number, radius_m: number, extra: Partial<import('@/types').AreaAlert> = {}): import('@/types').AreaAlert => ({
+    id,
+    kind: 'blackspot',
+    title_ms: id,
+    title_en: null,
+    note: null,
+    latitude: lat,
+    longitude: lng,
+    radius_m,
+    source_name: 'Test',
+    source_url: null,
+    source_date: '2026-11-01',
+    incidents: 3,
+    fatal: 0,
+    valid_until: null,
+    status: 'active',
+    confirm_count: 0,
+    deny_count: 0,
+    last_confirmed_at: null,
+    created_at: '',
+    ...extra,
+  });
+
+  it('finds areas the route passes through, with where it enters and leaves, in driving order', () => {
+    const r = assessRouteRisk({ ...base, areas: [area('south', 2.95, 101.69, 2000), area('north', 3.1, 101.7, 3000), area('far', 3.05, 101.9, 2000)] });
+    expect(r.areas.map((a) => a.area.id)).toEqual(['north', 'south']);
+    expect(r.areas[0].enter).toBeLessThan(r.areas[0].exit);
+    expect(r.level).toBe('caution');
+  });
+
+  it('catches a small area crossed by a long segment with no route point inside it', () => {
+    const r = assessRouteRisk({ ...base, areas: [area('mid', 3.035, 101.6905, 300)] });
+    expect(r.areas.map((a) => a.area.id)).toEqual(['mid']);
+  });
+
+  it('closures and landslides are high risk; hidden or ended areas are ignored', () => {
+    expect(assessRouteRisk({ ...base, areas: [area('ls', 3.05, 101.69, 1000, { kind: 'landslide' })] }).level).toBe('high');
+    const r = assessRouteRisk({ ...base, areas: [area('h', 3.05, 101.69, 1000, { status: 'hidden' }), area('old', 3.05, 101.69, 1000, { valid_until: EARLIER })] });
+    expect(r.areas).toEqual([]);
+    expect(r.level).toBe('clear');
+  });
+});
