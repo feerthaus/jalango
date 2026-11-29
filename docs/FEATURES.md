@@ -589,7 +589,7 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
 - **Gambar awam melalui proksi API:** `GET /api/media/listing-photo/:photoId` dan `/api/media/accident-photo/:recordId` (`server/src/routes/media.ts`, `services/media.ts`).
   - Server bertanya kepada `public.media_public_path` (service role sahaja): gambar diluluskan, listing live, pengendali diluluskan (atau rekod kemalangan aktif).
   - Bait distream dari bucket private; tiada URL bertandatangan, redirect atau laluan dalam respons.
-  - Diluluskan: `Cache-Control: public, max-age=300`. Semua penolakan: 404 seragam dengan `no-store`. Log hanya jenis dan status.
+  - Diluluskan: `Cache-Control: public, max-age=3600` + cache bersama Netlify (`durable`, 1 jam; pilihan B pemilik 29 Nov: gambar lebih pantas, gambar yang ditarik balik hilang dalam ≤1 jam). Semua penolakan: 404 seragam dengan `no-store`. Log hanya jenis dan status.
   - Fungsi Netlify menghantar `image/jpeg` dan `image/webp` dalam base64 (`server/src/lib/serverless.ts`); tanpanya bait rosak.
 - **Pemilik dan admin:** laluan gambar melalui `my_listing_photo_paths`, `my_accident_photo_paths` dan `admin_media_paths` (`is_admin()`), kemudian URL bertandatangan seperti dahulu.
 - **Muat naik baharu tanpa ID akaun dalam laluan:**
@@ -602,6 +602,18 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
 **Ujian:**
 - `server/src/routes/media.test.ts` (proksi), `server/src/lib/serverless.test.ts` (binari);
 - `scripts/privacy/local-check.mjs` (Supabase tempatan: REST, RLS, Storage, Realtime, peranan `anon`/A/B/admin/service_role).
+
+## Privasi P1: gambar lama dipindah dari folder ID akaun (29 Nov 2026)
+
+- 10 gambar listing lama di `<user_id>/…` dipindah ke `listing/<listing_id>/<uuid>.jpg`, supaya tiada laluan storan mengandungi ID akaun.
+- **Migrasi `20261213000000_listing_photo_relocate.sql` (aditif):**
+  - jadual `media_relocations` (service role sahaja);
+  - `relocate_listing_photo` dan `mark_relocation_cleaned` (service role sahaja);
+  - polisi Storage "read own listing files" (pemilik membaca fail dalam folder listingnya, kerana salinan oleh service role tiada pemilik Storage).
+- **Edge Function sekali guna `relocate-listing-photos`** (token; jawapan kiraan sahaja):
+  - `dry` → `copy` (salin fail, tukar laluan baris; fail lama kekal) → semak app → `cleanup` (padam fail lama hanya jika salinan baharu boleh dibaca);
+  - selepas itu fungsi dideploy semula sebagai dimatikan.
+- Status gambar dan listing tidak berubah (hash semakan listing tidak merangkumi gambar).
 
 ## Deploy dan versi live
 
