@@ -20,6 +20,7 @@ import type { Place } from '@/types';
 import { formatCoordinates, formatDistance, haversineMeters } from '@/utils/geo';
 import { placeIcon } from './placeIcon';
 import { PoiCheck } from './PoiCheck';
+import { PlaceHours } from './PlaceHours';
 import { poiIdOf } from '@/services/poiFeedbackService';
 import { googleMapsReviewsUrl } from '@/utils/googleMapsLink';
 import { useT } from '@/lib/i18n';
@@ -74,6 +75,7 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
             )}
           </div>
           {place.address && <p className="mt-0.5 line-clamp-2 text-sm text-ink-500 dark:text-ink-300">{place.address}</p>}
+          <PlaceHours periods={place.openHours} />
           {place.source === 'osm' && <p className="mt-0.5 text-[11px] text-ink-400">{t('Data © penyumbang OpenStreetMap (ODbL)', 'Data © OpenStreetMap contributors (ODbL)')}</p>}
           {pick?.description && <p className="mt-1 text-sm">“{pick.description}”</p>}
           {pick && (
