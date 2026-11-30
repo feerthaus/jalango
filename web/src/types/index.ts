@@ -36,6 +36,13 @@ export interface Place {
   pinned?: boolean;
   /** JalanGo POI (OpenStreetMap) not yet confirmed by people nearby: shown as "Belum disahkan" */
   unverified?: boolean;
+  /** Weekly opening periods from the search provider (Mapbox); day 0 = Sunday, time HHMM Malaysia time */
+  openHours?: OpenPeriod[];
+}
+
+export interface OpenPeriod {
+  open: { day: number; time: string };
+  close: { day: number; time: string };
 }
 
 export interface SavedPlace extends Place {

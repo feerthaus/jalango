@@ -303,10 +303,19 @@ Maklum balas pemilik: kad terlalu banyak sehingga jalan tidak kelihatan; amaran 
   - Suara dipendekkan: "Kawasan kerap kemalangan di hadapan. Pandu berhati-hati."
   - Kawasan berjejari lebih 5 km (contohnya titik pusat daerah) tidak diumumkan semasa memandu kerana terlalu kabur; ia masih tersenarai dalam kad Risiko laluan.
 - **Laluan terpantas dipilih secara automatik:** panel laluan kini dibuka pada pilihan dengan masa perjalanan paling singkat (`fastestIndex`), bukan sekadar laluan pertama Mapbox. Selepas tersasar (reroute), logik lama (elak pusingan U) kekal.
-- **Waktu buka:**
-  - Pelayan kini menghantar waktu buka daripada Mapbox Search Box jika ada (`openHours`, `openPeriods` dalam `server/src/services/mapbox.ts`).
-  - Belum dipaparkan dalam kad tempat: liputan dan format data di Malaysia perlu disemak dahulu dengan data production.
-  - Pautan dalam kad tempat dinamakan semula "Waktu buka & review di Google Maps".
+- **Waktu buka di kad tempat (30 Nov 2026):**
+  - Pelayan menghantar waktu buka daripada Mapbox Search Box (`openHours`, `openPeriods` dalam `server/src/services/mapbox.ts`).
+  - Semakan production: kira-kira 70% hasil restoran Mapbox ada waktu buka; tempat daripada OpenStreetMap belum ada.
+  - Hari: 0 = Ahad hingga 6 = Sabtu. Ini disahkan dengan bank (hanya 1–5) dan pejabat pos (1–6).
+  - Kad tempat memaparkan:
+    - **"Buka · tutup 10:30 PM"**;
+    - **"Tutup tak lama lagi · 10:30 PM"** (≤60 min);
+    - **"Tutup · buka esok 11:00 AM"** atau **"buka Isnin 9:30 AM"**;
+    - **"Buka 24 jam"**.
+  - Kedai yang tutup lepas tengah malam, dan kedai yang tutup pada hujung minggu, dikira dengan betul (`web/src/utils/placeHours.ts`, ujian `placeHours.test.ts`).
+  - Tiada waktu buka = tiada baris (bukan "tutup").
+  - Tooltip: "Waktu buka daripada Mapbox; mungkin berubah (cuti umum, Ramadan)."
+  - Pautan kad tempat: "Waktu buka & review di Google Maps".
 - **Kod:** `LiveShareBanner.tsx` (`compact`), `ItineraryChip.tsx` (`compact`), `AreaAlertBanner.tsx`, `useAreaAlertsNav.ts` (`NAV_MAX_RADIUS_M`), `areaAlertKinds.ts`, `routeProgress.ts` (`fastestIndex`), `RoutingContext.tsx`, `PlaceCard.tsx`.
 
 ## Safety & Alert Fasa 1: Risiko laluan (30 Nov 2026)
