@@ -174,10 +174,14 @@ export function NavigationHud() {
         {!showSteps && <OfflineBanner />}
         {!showSteps && wake === 'blocked' && <ScreenOffBanner />}
         {!showSteps && wake !== 'blocked' && isIOSOtherBrowser() && <IOSBrowserTip />}
-        {!showSteps && <LiveShareBanner />}
         {!showSteps && <ConvoyBanner />}
         {!showSteps && <StopBanner />}
-        {!showSteps && <ItineraryChip />}
+        {!showSteps && (
+          <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+            <LiveShareBanner compact />
+            <ItineraryChip compact />
+          </div>
+        )}
         {!showSteps && <AlongLayerChip onOpen={() => setAlongOpen(true)} />}
         {!showSteps && <ResumeToast />}
         {!showSteps && accidentAlert && <AccidentAlertBanner alert={accidentAlert} />}

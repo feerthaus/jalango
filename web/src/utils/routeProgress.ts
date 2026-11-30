@@ -176,6 +176,13 @@ export function hasEarlyUturn(route: Route, withinM = 1500): boolean {
 }
 
 /** Index of the route to follow after a reroute: the first one that doesn't start with a U-turn. */
+/** The quickest option (shortest travel time with traffic); Mapbox's first route is not always it. */
+export function fastestIndex(routes: Pick<Route, 'durationSeconds'>[]): number {
+  let best = 0;
+  for (let i = 1; i < routes.length; i++) if (routes[i].durationSeconds < routes[best].durationSeconds) best = i;
+  return best;
+}
+
 export function pickRerouteIndex(routes: Route[]): number {
   const i = routes.findIndex((r) => !hasEarlyUturn(r));
   return i === -1 ? 0 : i;

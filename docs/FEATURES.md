@@ -293,6 +293,22 @@ Pelan penuh ada dalam `docs/MARKETPLACE.md`. Fasa 0 hanya pendaftaran dan penges
 - **Amaran cuaca MetMalaysia:** `GET /api/weather/warnings` (data.gov.my `weather/warning`, cache 10 min) — hanya amaran darat (ribut petir, hujan lebat/berterusan, cuaca buruk); amaran laut dan "Tiada Nasihat" dibuang; negeri dikesan dari teks BM/EN. App kenal pasti negeri anda tanpa rangkaian (bandar terdekat daripada ~120 bandar, `utils/malaysiaState.ts`) dan papar banner kuning di peta (negeri anda). Di panel laluan, amaran ini kini dipaparkan dalam kad **Risiko laluan** (lihat di bawah) untuk semua negeri yang dilalui. Contoh banner: "Amaran Ribut Petir · Selangor · sehingga 1:00 PTG · MetMalaysia"; tekan untuk teks penuh (daerah), X untuk sorok amaran itu. Tiada lokasi dihantar untuk ini.
 - Suapan paras air sungai JPS di data.gov.my (`flood-warning`) **lapuk sejak Feb 2024**, jadi belum diguna; boleh ditambah bila JPS/data.gov.my hidupkan semula.
 
+## Skrin navigasi lebih bersih, laluan terpantas, waktu buka (30 Nov 2026)
+Maklum balas pemilik: kad terlalu banyak sehingga jalan tidak kelihatan; amaran kemalangan terlalu panjang; laluan ke Langat Murni bukan yang terpantas.
+- **Semasa memandu, kad dijadikan ikon kecil:**
+  - "Berkongsi live" → pil hijau kecil **"Live"**; tekan untuk pautan dan **Henti kongsi live**.
+  - Itinerari → pil ungu kecil **"1/4"**; tekan untuk senarai hentian.
+  - Peringatan kawasan → pil kuning kecil **"⚠ Kawasan kerap kemalangan · 300 m"** (tiada tajuk panjang atau sumber; butiran penuh kekal dalam kad Risiko laluan sebelum Mula).
+  - Selepas kawasan: pil kecil "Kawasan tadi masih bahaya? 👍 👎 ✕" (pengguna log masuk sahaja; hilang selepas 20 s).
+  - Suara dipendekkan: "Kawasan kerap kemalangan di hadapan. Pandu berhati-hati."
+  - Kawasan berjejari lebih 5 km (contohnya titik pusat daerah) tidak diumumkan semasa memandu kerana terlalu kabur; ia masih tersenarai dalam kad Risiko laluan.
+- **Laluan terpantas dipilih secara automatik:** panel laluan kini dibuka pada pilihan dengan masa perjalanan paling singkat (`fastestIndex`), bukan sekadar laluan pertama Mapbox. Selepas tersasar (reroute), logik lama (elak pusingan U) kekal.
+- **Waktu buka:**
+  - Pelayan kini menghantar waktu buka daripada Mapbox Search Box jika ada (`openHours`, `openPeriods` dalam `server/src/services/mapbox.ts`).
+  - Belum dipaparkan dalam kad tempat: liputan dan format data di Malaysia perlu disemak dahulu dengan data production.
+  - Pautan dalam kad tempat dinamakan semula "Waktu buka & review di Google Maps".
+- **Kod:** `LiveShareBanner.tsx` (`compact`), `ItineraryChip.tsx` (`compact`), `AreaAlertBanner.tsx`, `useAreaAlertsNav.ts` (`NAV_MAX_RADIUS_M`), `areaAlertKinds.ts`, `routeProgress.ts` (`fastestIndex`), `RoutingContext.tsx`, `PlaceCard.tsx`.
+
 ## Safety & Alert Fasa 1: Risiko laluan (30 Nov 2026)
 Keputusan pemilik (30 Nov 2026): Safety & Alert System dikeluarkan daripada KIV. Fasa 1 hanya menggunakan data yang sudah ada: tiada sumber baharu, tiada migrasi, dan tiada data baharu dihantar.
 - **Kad "Risiko laluan"** di panel laluan, di atas pilihan laluan, untuk laluan yang dipilih (memandu dan berjalan). Kad ini menggantikan banner cuaca di panel laluan.
