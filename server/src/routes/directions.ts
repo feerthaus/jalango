@@ -45,12 +45,16 @@ const query = z.object({
     .enum(['0', '1', 'true', 'false'])
     .optional()
     .transform((v) => v === '1' || v === 'true'),
+  avoidMotorways: z
+    .enum(['0', '1', 'true', 'false'])
+    .optional()
+    .transform((v) => v === '1' || v === 'true'),
 });
 
 export const directionsRouter = Router();
 
 directionsRouter.get('/', async (req, res) => {
-  const { from, to, avoidTolls, via, heading, profile, avoid } = query.parse(req.query);
-  const { routes, avoided } = await getDirectionsAvoiding(from, to, { avoidTolls, via, heading, walking: profile === 'walking', avoidPoints: avoid });
+  const { from, to, avoidTolls, avoidMotorways, via, heading, profile, avoid } = query.parse(req.query);
+  const { routes, avoided } = await getDirectionsAvoiding(from, to, { avoidTolls, avoidMotorways, via, heading, walking: profile === 'walking', avoidPoints: avoid });
   res.json({ routes, avoided });
 });

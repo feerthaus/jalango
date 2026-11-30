@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeft, BadgeCheck, Car, Coins, Footprints, Megaphone, Waves, Gauge, LocateFixed, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, TrainFront, Utensils } from 'lucide-react';
 import { useMyVehicle } from '@/lib/vehicle';
-import { tollEstimate } from '@/utils/tripCost';
+import { compareToFastest, tollEstimate } from '@/utils/tripCost';
 import { useWeatherWarnings } from '@/hooks/useWeatherWarnings';
 import { useRouteRisk } from '@/hooks/useRouteRisk';
 import { RouteRiskCard } from './RouteRiskCard';
@@ -39,7 +39,7 @@ export function RoutePanel() {
   const [alongOpen, setAlongOpen] = useState(false);
   const verifiedFood = useVerifiedFoodOnRoute();
   const { setCategory: setAlongCategory } = useAlong();
-  const { status, destination, routes, selectedIndex, selectRoute, mode, notice, avoidedFloods, error, avoidTolls, walking, setAvoidTolls, startNavigation, clearRoute, retry } = useRouting();
+  const { status, destination, routes, selectedIndex, selectRoute, mode, notice, avoidedFloods, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, setAvoidTolls, startNavigation, clearRoute, retry } = useRouting();
   const { fix } = useLocation();
   const weather = useWeatherWarnings();
   // Route risk summary for the selected driving route (before Start)
@@ -81,19 +81,15 @@ export function RoutePanel() {
           <span className="flex items-center gap-1.5 rounded-xl bg-jade-500/10 px-2 py-1.5 text-xs font-semibold text-jade-700 dark:text-jade-300">
             <Footprints className="size-4" /> {t('Jalan kaki', 'Walking')}
           </span>
-        ) : showTrain ? null : (
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold hover:bg-ink-100 dark:hover:bg-ink-800">
-            <input
-              type="checkbox"
-              checked={avoidTolls}
-              onChange={(e) => setAvoidTolls(e.target.checked)}
-              disabled={status === 'loading' || mode === 'demo'}
-              className="size-4 accent-jade-500"
-            />
-            {t('Elak tol', 'Avoid tolls')}
-          </label>
-        )}
+        ) : null}
       </header>
+      {!walking && !showTrain && (
+        <div className="mx-3 mb-2 flex flex-wrap items-center gap-1.5">
+          <OptionToggle on={avoidTolls} onChange={setAvoidTolls} disabled={status === 'loading' || mode === 'demo'} label={t('Elak tol', 'Avoid tolls')} />
+          <OptionToggle on={avoidMotorways} onChange={setAvoidMotorways} disabled={status === 'loading' || mode === 'demo'} label={t('Elak lebuh raya', 'Avoid highways')} />
+          {(avoidTolls || avoidMotorways) && <span className="text-[11px] text-ink-500">{t('Diingat untuk perjalanan seterusnya', 'Remembered for next trips')}</span>}
+        </div>
+      )}
 
       {longTrip && (
         <div role="tablist" aria-label={t('Cara perjalanan', 'How to travel')} className="mx-3 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 dark:bg-ink-900">
@@ -161,7 +157,7 @@ export function RoutePanel() {
             {!walking && <CommunityRouteSuggestions />}
             <ul role="radiogroup" aria-label={t('Laluan', 'Routes')} className="space-y-2 pb-2">
               {routes.map((r, i) => (
-                <RouteOption key={r.id} route={r} reportCount={reportCounts[i] ?? 0} selected={i === selectedIndex} fastest={routes.length > 1 && i === fastest} onSelect={() => selectRoute(i)} />
+                <RouteOption key={r.id} route={r} fastestRoute={routes[fastest]} reportCount={reportCounts[i] ?? 0} selected={i === selectedIndex} fastest={routes.length > 1 && i === fastest} onSelect={() => selectRoute(i)} />
               ))}
             </ul>
           </>
@@ -206,7 +202,7 @@ export function RoutePanel() {
   );
 }
 
-function RouteOption({ route, reportCount, selected, fastest, onSelect }: { route: Route; reportCount: number; selected: boolean; fastest: boolean; onSelect: () => void }) {
+function RouteOption({ route, fastestRoute, reportCount, selected, fastest, onSelect }: { route: Route; fastestRoute?: Route; reportCount: number; selected: boolean; fastest: boolean; onSelect: () => void }) {
   const [t] = useT();
   const [vehicle] = useMyVehicle();
   // "Tol ~RM12–19": an estimate from the distance on toll roads (cars only)
@@ -214,6 +210,8 @@ function RouteOption({ route, reportCount, selected, fastest, onSelect }: { rout
   const delay = route.typicalDurationSeconds ? route.durationSeconds - route.typicalDurationSeconds : 0;
   const heavy = delay > 300;
   const demo = route.source === 'demo';
+  // "+6 min · jimat tol ~RM8" against the fastest option
+  const vs = fastestRoute && !fastest ? compareToFastest(route, fastestRoute, vehicle) : null;
   return (
     <li>
       <button
@@ -238,6 +236,12 @@ function RouteOption({ route, reportCount, selected, fastest, onSelect }: { rout
         <p className="mt-0.5 truncate text-sm text-ink-600 dark:text-ink-300">{route.summary ? `${t('melalui', 'via')} ${route.summary}` : t('Laluan', 'Route')}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {fastest && <Chip className="bg-jade-500/15 text-jade-700 dark:text-jade-300">{t('Terpantas', 'Fastest')}</Chip>}
+          {vs && (
+            <Chip className="bg-ink-500/10 text-ink-700 dark:text-ink-200">
+              {vs.extraMin > 0 ? t(`+${vs.extraMin} min`, `+${vs.extraMin} min`) : t('Sama pantas', 'As fast')}
+              {vs.tollSaving > 0 && t(` · jimat tol ~RM${vs.tollSaving}`, ` · saves ~RM${vs.tollSaving} toll`)}
+            </Chip>
+          )}
           {route.hasTolls && (
             <Chip className="bg-amber-400/15 text-amber-700 dark:text-amber-300">
               <Coins className="size-3" /> {toll && toll.min === toll.max ? t(`Tol RM${toll.min.toFixed(2)}`, `Toll RM${toll.min.toFixed(2)}`) : toll ? t(`Tol ~RM${toll.min}–${toll.max}`, `Toll ~RM${toll.min}–${toll.max}`) : t('Bertol', 'Toll road')}
@@ -261,6 +265,25 @@ function RouteOption({ route, reportCount, selected, fastest, onSelect }: { rout
         </div>
       </button>
     </li>
+  );
+}
+
+function OptionToggle({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={cn(
+        'rounded-full px-3 py-1 text-xs font-semibold ring-1 transition disabled:opacity-50',
+        on ? 'bg-jade-500 text-ink-950 ring-jade-500' : 'bg-transparent text-ink-600 ring-ink-300 dark:text-ink-300 dark:ring-ink-600',
+      )}
+    >
+      {on ? '✓ ' : ''}
+      {label}
+    </button>
   );
 }
 

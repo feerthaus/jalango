@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carTripCost, parkingPerDay, pickFuelPrice, tollEstimate, trainTripCost } from './tripCost';
+import { carTripCost, compareToFastest, parkingPerDay, pickFuelPrice, tollEstimate, trainTripCost } from './tripCost';
 
 describe('trip cost estimates', () => {
   it('car: fuel + toll + parking days', () => {
@@ -37,5 +37,21 @@ describe('trip cost estimates', () => {
     expect(tollEstimate({ hasTolls: true, tollFare: 12.5, distanceMeters: 147_000 })).toEqual({ min: 12.5, max: 12.5 });
     expect(tollEstimate({ hasTolls: false, distanceMeters: 100_000 })).toBeNull();
     expect(tollEstimate({ hasTolls: true, tollMeters: 50_000, distanceMeters: 60_000 }, 'motorcycle')).toBeNull();
+  });
+});
+
+describe('compareToFastest', () => {
+  const fast = { durationSeconds: 3000, hasTolls: true, tollFare: 9.5, distanceMeters: 60_000 };
+  it('says how much slower and how much toll it saves', () => {
+    expect(compareToFastest({ durationSeconds: 3360, hasTolls: false, distanceMeters: 55_000 }, fast)).toEqual({ extraMin: 6, tollSaving: 10 });
+  });
+  it('nothing for the fastest route itself', () => {
+    expect(compareToFastest(fast, fast)).toBeNull();
+  });
+  it('no toll saving for motorcycles (no toll estimate)', () => {
+    expect(compareToFastest({ durationSeconds: 3360, hasTolls: false, distanceMeters: 55_000 }, fast, 'motorcycle')).toEqual({ extraMin: 6, tollSaving: 0 });
+  });
+  it('a route as fast with the same toll: nothing to say', () => {
+    expect(compareToFastest({ ...fast }, fast)).toBeNull();
   });
 });

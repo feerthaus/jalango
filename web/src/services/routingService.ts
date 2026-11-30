@@ -18,7 +18,7 @@ export interface RoutesResponse {
 export async function fetchRoutes(
   from: Coordinates,
   to: Coordinates,
-  opts: { live: boolean; avoidTolls: boolean; destinationName: string; via?: Coordinates[]; heading?: number | null; walking?: boolean; avoid?: Coordinates[]; signal?: AbortSignal },
+  opts: { live: boolean; avoidTolls: boolean; avoidMotorways?: boolean; destinationName: string; via?: Coordinates[]; heading?: number | null; walking?: boolean; avoid?: Coordinates[]; signal?: AbortSignal },
 ): Promise<RoutesResponse> {
   const demo = (notice?: string): RoutesResponse => ({ routes: [straightLineRoute(from, to, opts.destinationName, opts.walking ? 4.5 : 50)], mode: 'demo', notice });
 
@@ -31,6 +31,7 @@ export async function fetchRoutes(
         to: `${to.lng},${to.lat}`,
         profile: opts.walking ? 'walking' : undefined,
         avoidTolls: opts.avoidTolls && !opts.walking ? 1 : undefined,
+        avoidMotorways: opts.avoidMotorways && !opts.walking ? 1 : undefined,
         heading: opts.heading != null && !opts.walking ? Math.round(opts.heading) % 360 : undefined,
         via: opts.via?.length ? opts.via.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';') : undefined,
         avoid: opts.avoid?.length && !opts.walking ? opts.avoid.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';') : undefined,
