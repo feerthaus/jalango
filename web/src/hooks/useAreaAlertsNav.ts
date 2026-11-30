@@ -8,6 +8,8 @@ import { areasOnRoute, routeBounds, type AreaOnRoute } from '@/utils/routeRisk';
 import { speak, useVoiceAlerts, useVoiceLang, vibrate } from './useVoiceAlerts';
 
 const SHOW_WITHIN_M = 1500;
+/** Areas wider than this (a whole district, a long road) are too vague to warn about on the move: the route card lists them. */
+export const NAV_MAX_RADIUS_M = 5000;
 const ANNOUNCE_AT_M = 700;
 /** after leaving an area, ask "still happening?" for this long */
 const ASK_FOR_MS = 20_000;
@@ -46,7 +48,7 @@ export function useAreaAlertsNav(): AreaNavState {
     return () => controller.abort();
   }, [index]);
 
-  const onRoute = useMemo(() => (index && areas.length ? areasOnRoute(index, areas) : []), [index, areas]);
+  const onRoute = useMemo(() => (index && areas.length ? areasOnRoute(index, areas.filter((a) => a.radius_m <= NAV_MAX_RADIUS_M)) : []), [index, areas]);
   const along = progress?.along ?? 0;
 
   const next = useMemo(() => {

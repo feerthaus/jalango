@@ -29,6 +29,13 @@ export interface Place {
   pinned?: boolean;
   /** JalanGo POI (OpenStreetMap) not yet confirmed by people nearby: shown as "Belum disahkan" */
   unverified?: boolean;
+  /** Weekly opening periods when the provider has them (Mapbox Search Box metadata), HHMM local time */
+  openHours?: OpenPeriod[];
+}
+
+export interface OpenPeriod {
+  open: { day: number; time: string };
+  close: { day: number; time: string };
 }
 
 export type Congestion = 'low' | 'moderate' | 'heavy' | 'severe' | 'unknown';

@@ -15,10 +15,8 @@ export const AREA_KINDS = Object.keys(AREA_KIND_LABEL) as AreaAlertKind[];
 /** The alert's title in the app language (English falls back to BM). */
 export const areaTitle = (a: Pick<AreaAlert, 'title_ms' | 'title_en'>, lang: 'ms' | 'en') => (lang === 'en' && a.title_en ? a.title_en : a.title_ms);
 
-/** What to say on the road: "Peringatan: kawasan kerap kemalangan di hadapan, Lebuhraya Karak. Pandu berhati-hati." */
-export function areaPhrase(a: Pick<AreaAlert, 'kind' | 'title_ms' | 'title_en'>, lang: 'ms' | 'en'): string {
-  const kind = AREA_KIND_LABEL[a.kind][lang].toLowerCase();
-  return lang === 'ms'
-    ? `Peringatan: ${kind} di hadapan, ${areaTitle(a, lang)}. Pandu berhati-hati.`
-    : `Warning: ${kind} ahead, ${areaTitle(a, lang)}. Drive carefully.`;
+/** What to say on the road, kept short: "Kawasan kerap kemalangan di hadapan. Pandu berhati-hati." */
+export function areaPhrase(a: Pick<AreaAlert, 'kind'>, lang: 'ms' | 'en'): string {
+  const kind = AREA_KIND_LABEL[a.kind][lang];
+  return lang === 'ms' ? `${kind} di hadapan. Pandu berhati-hati.` : `${kind} ahead. Drive carefully.`;
 }

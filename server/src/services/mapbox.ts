@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { HttpError } from '../lib/errors.js';
 import { guardUsage } from '../lib/usageGuard.js';
-import type { Coordinates, Place, PlaceKind } from '../types.js';
+import type { Coordinates, OpenPeriod, Place, PlaceKind } from '../types.js';
 
 const SEARCHBOX = 'https://api.mapbox.com/search/searchbox/v1';
 const GEOCODE = 'https://api.mapbox.com/search/geocode/v6';
@@ -40,7 +40,21 @@ interface MapboxFeature {
     poi_category?: string[];
     distance?: number;
     coordinates?: { longitude: number; latitude: number };
+    metadata?: { open_hours?: { periods?: unknown } };
   };
+}
+
+const HHMM = /^\d{4}$/;
+/** Keep only well-formed weekly periods (at most 21: some places have several per day). */
+export function openPeriods(raw: unknown): OpenPeriod[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const ok = (x: unknown): x is { day: number; time: string } =>
+    Boolean(x) && typeof x === 'object' && Number.isInteger((x as { day: number }).day) && (x as { day: number }).day >= 0 && (x as { day: number }).day <= 6 && HHMM.test(String((x as { time: string }).time));
+  const out = raw
+    .filter((p): p is OpenPeriod => Boolean(p) && typeof p === 'object' && ok((p as OpenPeriod).open) && ok((p as OpenPeriod).close))
+    .slice(0, 21)
+    .map((p) => ({ open: { day: p.open.day, time: p.open.time }, close: { day: p.close.day, time: p.close.time } }));
+  return out.length ? out : undefined;
 }
 
 const KINDS: PlaceKind[] = ['poi', 'address', 'street', 'postcode', 'locality', 'place', 'district', 'region'];
@@ -65,6 +79,7 @@ export function normalizeFeature(f: MapboxFeature): Place | null {
     category: p.poi_category?.[0],
     source: 'mapbox',
     distanceMeters: typeof p.distance === 'number' ? p.distance : undefined,
+    openHours: openPeriods(p.metadata?.open_hours?.periods),
   };
 }
 

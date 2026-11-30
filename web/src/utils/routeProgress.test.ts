@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Route } from '@/types';
-import { bearingDeg, buildRouteIndex, computeProgress, hasEarlyUturn, pickRerouteIndex, routeSegment, sliceRoute } from './routeProgress';
+import { bearingDeg, buildRouteIndex, computeProgress, fastestIndex, hasEarlyUturn, pickRerouteIndex, routeSegment, sliceRoute } from './routeProgress';
 
 // An L-shaped route: ~1.1 km north, then ~1.1 km east
 const route: Route = {
@@ -96,5 +96,13 @@ describe('routeSegment', () => {
   it('clamps to the route and handles empty ranges', () => {
     expect(routeSegment(index, -50, 20)[0]).toEqual([101.7, 3.1]);
     expect(routeSegment(index, 100, 100)).toEqual([]);
+  });
+});
+
+describe('fastestIndex', () => {
+  it('picks the route with the shortest travel time, not simply the first', () => {
+    expect(fastestIndex([{ durationSeconds: 1500 }, { durationSeconds: 1200 }, { durationSeconds: 1300 }])).toBe(1);
+    expect(fastestIndex([{ durationSeconds: 900 }, { durationSeconds: 900 }])).toBe(0);
+    expect(fastestIndex([])).toBe(0);
   });
 });

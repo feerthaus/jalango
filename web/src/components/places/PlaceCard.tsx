@@ -143,7 +143,7 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
           rel="noreferrer"
           className="mt-2 flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"
         >
-          <Star className="size-4 text-amber-500" fill="currentColor" /> {t('Baca review di Google Maps', 'Read reviews on Google Maps')}
+          <Star className="size-4 text-amber-500" fill="currentColor" /> {t('Waktu buka & review di Google Maps', 'Opening hours & reviews on Google Maps')}
         </a>
       )}
       {convoy.isLeader && (

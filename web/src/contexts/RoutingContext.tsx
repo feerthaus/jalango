@@ -11,7 +11,7 @@ import { speak, useVoiceAlerts, useVoiceLang } from '@/hooks/useVoiceAlerts';
 import { pathLength, roundPath, sampleWaypoints, simplify, thinTrace } from '@/utils/trace';
 import { useTrips } from './TripsContext';
 import type { Coordinates, Place, Route } from '@/types';
-import { buildRouteIndex, computeProgress, pickRerouteIndex, projectOnRoute, type RouteIndex, type RouteProgress } from '@/utils/routeProgress';
+import { buildRouteIndex, computeProgress, fastestIndex, pickRerouteIndex, projectOnRoute, type RouteIndex, type RouteProgress } from '@/utils/routeProgress';
 
 const computeAlongSafe = (index: RouteIndex, p: Coordinates, hint?: number) => projectOnRoute(index, p, hint).along;
 import { useLocation } from './LocationContext';
@@ -180,7 +180,8 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
         // Progress belongs to the old route (its step index may not exist on the new one)
         setProgress(null);
         // After a reroute, don't follow a route that starts with a U-turn if an alternative doesn't
-        setSelectedIndex(isReroute ? pickRerouteIndex(res.routes) : 0);
+        // Open on the quickest option (Mapbox's first route is not always the fastest)
+        setSelectedIndex(isReroute ? pickRerouteIndex(res.routes) : fastestIndex(res.routes));
         setMode(res.mode);
         setNotice(res.notice ?? null);
         setAvoidedFloods(res.avoidedFloods ?? 0);

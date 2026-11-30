@@ -26,7 +26,7 @@ interface ItineraryValue {
 }
 
 const KEY = 'jalango:itinerary';
-const MAX_STOPS = 20;
+export const MAX_STOPS = 20;
 const ItineraryContext = createContext<ItineraryValue | null>(null);
 
 function load(): ItineraryStop[] {

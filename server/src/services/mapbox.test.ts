@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeFeature } from './mapbox.js';
+import { normalizeFeature, openPeriods } from './mapbox.js';
 
 describe('normalizeFeature', () => {
   it('maps a Search Box POI feature', () => {
@@ -63,5 +63,15 @@ describe('photonToPlace', () => {
       id: 'osm:W123', name: 'Jalan CJ 7', address: 'Taman Changgang Jaya, 42700 Banting, Selangor', coordinates: { lng: 101.56, lat: 2.83 }, kind: 'street', source: 'osm',
     });
     expect(photonToPlace({ geometry: { coordinates: [103.8, 1.3] }, properties: { name: 'Orchard Road', type: 'street', countrycode: 'SG' } })).toBeNull();
+  });
+});
+
+describe('openPeriods (Mapbox open_hours)', () => {
+  it('keeps well-formed periods and drops the rest', () => {
+    expect(openPeriods([{ open: { day: 1, time: '0800' }, close: { day: 1, time: '2200' } }, { open: { day: 9, time: '0800' }, close: { day: 1, time: '2200' } }, { open: { day: 2, time: '8am' }, close: { day: 2, time: '2200' } }, null])).toEqual([
+      { open: { day: 1, time: '0800' }, close: { day: 1, time: '2200' } },
+    ]);
+    expect(openPeriods(undefined)).toBeUndefined();
+    expect(openPeriods([])).toBeUndefined();
   });
 });
