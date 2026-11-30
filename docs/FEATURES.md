@@ -268,6 +268,13 @@ Pelan penuh ada dalam `docs/MARKETPLACE.md`. Fasa 0 hanya pendaftaran dan penges
 - **Laluan semula automatik:** bila pemandu tersasar dari laluan, laluan baru dicari secara automatik.
 - **Mod isyarat lemah:** laluan disimpan dalam telefon, dan banner luar talian dipaparkan bila internet terputus.
 - **Itinerari:** beberapa hentian dalam satu perjalanan.
+  - **Tambah hentian terus dalam skrin Itinerari (30 Nov 2026, permintaan pemilik untuk pemandu pelancong):**
+    - Kotak carian di bahagian atas helaian Itinerari, menggunakan carian yang sama dengan bar utama: nama tempat, alamat, poskod, link Google Maps, "lat, lng".
+    - Tekan **Tambah** pada hasil carian; hentian masuk terus ke senarai, dan tempat yang sudah ada ditanda "Ditambah".
+    - Aliran: tambah semua hentian dahulu, susun dengan anak panah, kemudian tekan **Pergi**.
+    - Had: 20 hentian; kotak dimatikan bila had dicapai.
+  - Cara lama (kad tempat → "+ Itinerari") kekal.
+  - Kod: `web/src/components/itinerary/AddStopSearch.tsx`, `ItinerarySheet.tsx`.
 - **Amaran kamera laju dan AWAS:** data OSM dari Geofabrik, dikemas kini mingguan, ditambah laporan komuniti.
 - **Amaran "Jangan potong" (eksperimen):** perlu dihidupkan sendiri dan diakui oleh pengguna.
 

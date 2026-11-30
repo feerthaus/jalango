@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, Check, Navigation, SkipForward, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
-import { useItinerary } from '@/contexts/ItineraryContext';
+import { MAX_STOPS, useItinerary } from '@/contexts/ItineraryContext';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
+import { AddStopSearch } from './AddStopSearch';
 
 /** The day's stops: reorder, remove, and drive them one by one. */
 export function ItinerarySheet({ onClose }: { onClose: () => void }) {
@@ -12,11 +13,15 @@ export function ItinerarySheet({ onClose }: { onClose: () => void }) {
   const left = stops.filter((s) => !s.done).length;
   return (
     <Sheet title={t('Itinerari', 'Itinerary')} onClose={onClose}>
+      <AddStopSearch full={stops.length >= MAX_STOPS} />
       {stops.length === 0 ? (
         <div className="space-y-2 text-sm text-ink-600 dark:text-ink-300">
           <p>{t('Senarai hentian untuk hari ini, contohnya lawatan pelancong, hantar barang, atau singgah rumah saudara masa balik kampung.', 'A list of stops for today, e.g. a tour, deliveries, or visiting relatives on the way home for the holidays.')}</p>
           <p>
-            {t('Cari tempat (atau tekan lama di peta), kemudian tekan', 'Search for a place (or long-press the map), then tap')} <strong>{t('“+ Itinerari”', '“+ Itinerary”')}</strong> {t('pada kad tempat itu.', 'on that place’s card.')}
+            {t('Taip tempat di kotak atas dan tekan', 'Type a place in the box above and tap')} <strong>{t('“Tambah”', '“Add”')}</strong>{t('. Tambah semua hentian dahulu, susun, kemudian tekan', '. Add all your stops first, put them in order, then tap')} <strong>{t('“Pergi”', '“Go”')}</strong>.
+          </p>
+          <p>
+            {t('Atau tekan lama di peta / buka kad tempat dan tekan', 'Or long-press the map / open a place card and tap')} <strong>{t('“+ Itinerari”', '“+ Itinerary”')}</strong>.
           </p>
         </div>
       ) : (
