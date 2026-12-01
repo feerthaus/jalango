@@ -1,5 +1,5 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { CheckCircle2, Clock, Loader2, MapPin, Navigation, Power, Users } from 'lucide-react';
+import { CalendarClock, CheckCircle2, History, Loader2, Luggage, MapPin, Navigation, Plane, Power, ShieldCheck, Star, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { DemoHeader } from '@/components/rideDemo/RideDemoParts';
@@ -7,28 +7,49 @@ import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
 import { usePageMeta } from '@/hooks/usePageMeta';
+import { vibrate } from '@/hooks/useVoiceAlerts';
+import { chime } from '@/lib/arrivalAlarm';
 import { DEFAULT_CENTER } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { acceptTrip, advanceTrip, driverTrip, myDriverProfile, openRequests, pingDriver, setDriver, type DriverProfile, type DriverTrip, type OpenRequest } from '@/services/rideDemoService';
+import { HistoryList } from '@/pages/RideDemoPage';
+import {
+  acceptOffer,
+  advanceTrip,
+  declineOffer,
+  driverHistory,
+  driverTripV2,
+  fetchCategories,
+  myDriverV2,
+  myOffers,
+  pingDriver,
+  setDriverV2,
+  startWithPin,
+  type DriverProfileV2,
+  type DriverTripV2,
+  type HistoryRow,
+  type Offer,
+} from '@/services/rideDemoService';
 import type { Coordinates } from '@/types';
 import { formatDistance } from '@/utils/geo';
+import type { ServiceType, VehicleCategory } from '@/utils/rideDemo';
 
-const POLL_MS = 4000;
+const POLL_MS = 3000;
 const PING_MS = 5000;
 const rm = (n: number | null) => (n === null ? '' : `RM ${Number(n).toFixed(2)}`);
-
-/** Google Maps directions link (works on any phone; JalanGo navigation stays in the main app). */
+const mid = (a: number | null, b: number | null) => (a === null ? 0 : (Number(a) + Number(b ?? a)) / 2);
+/** Opens JalanGo on the place (its own navigation); no Google. */
 const navLink = (to: Coordinates) => `/?tempat=${to.lat.toFixed(6)}%2C${to.lng.toFixed(6)}`;
+const SERVICE: Record<ServiceType, [string, string]> = { airport: ['Airport', 'Airport'], p2p: ['Terus', 'Point-to-point'], hourly: ['Ikut jam', 'Hourly'], multi: ['Banyak hentian', 'Multi-stop'] };
 
 /**
- * JalanGo Ride DEMO, driver side: go online, see demo bookings nearby, accept
- * one and move it on (arrived → start → finish). While online, this phone's
- * position is sent every 5 s so the passenger can follow it. DEMO only.
+ * JalanGo Tourist Mobility, driver side (Investor Demo 2.0): pick a vehicle
+ * category, go online, get offers one at a time (20 s, with a sound), accept or
+ * decline, start only with the passenger's PIN, see trip history. DEMO only.
  */
 export function DriverDemoPage() {
-  const [t] = useT();
+  const [t, lang] = useT();
   usePageMeta({ title: t('Mod pemandu (demo)', 'Driver mode (demo)'), noindex: true });
   const { user, loading } = useAuth();
   const { fix, request } = useLocation();
@@ -36,27 +57,33 @@ export function DriverDemoPage() {
   const here: Coordinates = fix?.coordinates ?? DEFAULT_CENTER;
   const map = useRideMap(containerRef, here);
 
-  const [profile, setProfile] = useState<DriverProfile>({ online: false, vehicle: 'Perodua Bezza · Putih', plate: 'DEMO 1234', seats: 4 });
-  const [requests, setRequests] = useState<OpenRequest[]>([]);
-  const [trip, setTrip] = useState<DriverTrip | null>(null);
+  const [categories, setCategories] = useState<VehicleCategory[]>([]);
+  const [profile, setProfile] = useState<DriverProfileV2>({ online: false, vehicle: 'Perodua Bezza · Putih', plate: 'DEMO 1234', category_code: 'sedan', operator_name: null });
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [trip, setTrip] = useState<DriverTripV2 | null>(null);
+  const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [history, setHistory] = useState<HistoryRow[] | null>(null);
+  const [, tick] = useState(0);
+  const seenOffers = useRef(new Set<string>());
 
   useEffect(() => request(), [request]);
   useEffect(() => {
     if (!user || !supabase) return;
-    void myDriverProfile()
-      .then((p) => p && setProfile(p))
+    void fetchCategories()
+      .then(setCategories)
+      .catch(() => undefined);
+    void myDriverV2()
+      .then((p) => p && setProfile({ ...p, category_code: p.category_code ?? 'sedan' }))
       .catch(() => undefined);
   }, [user]);
 
-  // My car on the map
   useEffect(() => {
     if (fix) map.showCar(fix.coordinates, fix.heading ?? 0);
   }, [fix, map]);
 
-  // Send my position while online
   const hereRef = useRef(here);
   hereRef.current = here;
   useEffect(() => {
@@ -65,50 +92,59 @@ export function DriverDemoPage() {
     send();
     const id = window.setInterval(send, PING_MS);
     return () => window.clearInterval(id);
-    // fix changes often; the interval reads the latest position from the ref
+    // the interval reads the latest position from the ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.online, Boolean(fix)]);
 
-  // Poll: my current trip, else open requests nearby
   const refresh = useCallback(async () => {
     if (!profile.online) return;
-    const current = await driverTrip().catch(() => null);
+    const current = await driverTripV2().catch(() => null);
     setTrip(current);
-    if (!current) setRequests(await openRequests(hereRef.current).catch(() => []));
+    if (current) return setOffers([]);
+    const list = await myOffers().catch(() => [] as Offer[]);
+    // a new offer: sound + vibration (the screen must be open; no push yet)
+    if (list.some((o) => !seenOffers.current.has(o.id))) {
+      chime();
+      vibrate([300, 120, 300]);
+    }
+    list.forEach((o) => seenOffers.current.add(o.id));
+    setOffers(list);
   }, [profile.online]);
   useEffect(() => {
     if (!profile.online) return;
     void refresh();
     const id = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(id);
+    const clock = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => {
+      window.clearInterval(id);
+      window.clearInterval(clock);
+    };
   }, [profile.online, refresh]);
 
-  // Show the job on the map
   useEffect(() => {
     if (!trip) {
       map.setPins([], false);
-      map.drawLine([], 'trip');
       return;
     }
     const pickup = { lat: trip.pickup_lat, lng: trip.pickup_lng };
     map.setPickup(pickup);
-    if (trip.kind === 'tour') map.setPins(trip.stops.map((s) => ({ lat: s.lat, lng: s.lng })), true);
+    if (trip.stops.length) map.setPins(trip.stops.map((s) => ({ lat: s.lat, lng: s.lng })), true);
     else if (trip.dest_lat !== null && trip.dest_lng !== null) map.setPins([{ lat: trip.dest_lat, lng: trip.dest_lng }], false);
     map.fit([
       [hereRef.current.lng, hereRef.current.lat],
       [pickup.lng, pickup.lat],
     ]);
-  }, [trip?.id, trip?.kind, map]);
+  }, [trip?.id, map]);
 
   const toggleOnline = async () => {
     setBusy(true);
     setError(null);
     try {
       const next = { ...profile, online: !profile.online };
-      await setDriver(next);
+      await setDriverV2(next);
       setProfile(next);
       if (!next.online) {
-        setRequests([]);
+        setOffers([]);
         setTrip(null);
       }
     } catch (e) {
@@ -118,17 +154,23 @@ export function DriverDemoPage() {
     }
   };
 
-  const act = async (fn: () => Promise<boolean>, failMsg: string) => {
+  const act = async (fn: () => Promise<boolean>, failMsg: string, onOk?: () => void) => {
     setBusy(true);
     setError(null);
     try {
-      if (!(await fn())) setError(failMsg);
+      if (await fn()) onOk?.();
+      else setError(failMsg);
       await refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
+  };
+
+  const catName = (code: string | null) => {
+    const c = categories.find((x) => x.code === code);
+    return c ? (lang === 'en' ? c.name_en : c.name_ms) : (code ?? '');
   };
 
   if (!loading && (!user || !supabase)) {
@@ -145,6 +187,9 @@ export function DriverDemoPage() {
     );
   }
 
+  const offer = offers[0];
+  const offerLeft = offer ? Math.max(0, Math.round((Date.parse(offer.offer_expires_at) - Date.now()) / 1000)) : 0;
+
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-ink-100 dark:bg-ink-950">
       <div className="absolute inset-0">
@@ -153,21 +198,36 @@ export function DriverDemoPage() {
       <DemoHeader
         title={t('Mod pemandu', 'Driver mode')}
         right={
-          <Link to="/demo/ride" className="rounded-full bg-ink-500/10 px-2 py-0.5 text-[11px] font-semibold">
-            {t('Penumpang', 'Passenger')}
-          </Link>
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                void driverHistory()
+                  .then(setHistory)
+                  .catch(() => setHistory([]))
+              }
+              aria-label={t('Sejarah & pendapatan', 'History & earnings')}
+              className="grid size-7 place-items-center rounded-full bg-ink-500/10"
+            >
+              <History className="size-4" />
+            </button>
+            <Link to="/demo/ride" className="rounded-full bg-ink-500/10 px-2 py-0.5 text-[11px] font-semibold">
+              {t('Penumpang', 'Passenger')}
+            </Link>
+          </>
         }
       />
 
       <section className="absolute inset-x-0 bottom-0 z-10 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-        <div className="glass mx-auto max-h-[62dvh] max-w-md space-y-3 overflow-y-auto rounded-3xl p-4 shadow-float">
+        <div className="glass mx-auto max-h-[64dvh] max-w-md space-y-3 overflow-y-auto rounded-3xl p-4 shadow-float">
           {!trip && (
             <>
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="font-black">{profile.online ? t('Anda online', 'You are online') : t('Anda offline', 'You are offline')}</p>
                   <p className="truncate text-xs text-ink-500">
-                    {profile.vehicle} · {profile.plate}
+                    {catName(profile.category_code)} · {profile.vehicle} · {profile.plate}
+                    {profile.rating ? ` · ★ ${Number(profile.rating).toFixed(1)}` : ''}
                   </p>
                 </div>
                 <button
@@ -180,32 +240,60 @@ export function DriverDemoPage() {
                   <Power className="size-4" /> {profile.online ? t('Offline', 'Go offline') : t('Online', 'Go online')}
                 </button>
               </div>
-              {!profile.online && <VehicleForm profile={profile} setProfile={setProfile} />}
-              {profile.online && (
-                <>
-                  <p className="text-xs font-semibold text-ink-500">{t('Tempahan demo berhampiran (30 km)', 'Demo bookings nearby (30 km)')}</p>
-                  {requests.length === 0 ? (
-                    <p className="flex items-center gap-2 text-sm text-ink-500">
-                      <Loader2 className="size-4 animate-spin" /> {t('Menunggu tempahan… Buka /demo/ride di telefon lain untuk menempah.', 'Waiting for bookings… Open /demo/ride on another phone to book.')}
+              {!profile.online && <VehicleForm profile={profile} setProfile={setProfile} categories={categories} />}
+
+              {profile.online && offer && (
+                <div className="space-y-2 rounded-2xl bg-jade-500/15 p-3 ring-2 ring-jade-500">
+                  <p className="flex items-center justify-between text-sm font-black">
+                    <span>{t('Tawaran baharu', 'New offer')}</span>
+                    <span className="tabular-nums">{offerLeft}s</span>
+                  </p>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-ink-500/20">
+                    <div className="h-full bg-jade-500 transition-all" style={{ width: `${(offerLeft / 20) * 100}%` }} />
+                  </div>
+                  <p className="text-sm font-bold">
+                    {t(...SERVICE[offer.service_type])} · {catName(offer.category_code)} · {rm(mid(offer.fare_min, offer.fare_max))}
+                  </p>
+                  <p className="text-xs text-ink-600 dark:text-ink-300">
+                    {t(`Ambil ${formatDistance(offer.distance_m)} dari anda`, `Pickup ${formatDistance(offer.distance_m)} away`)}
+                    {offer.pickup_name ? ` · ${offer.pickup_name}` : ''}
+                    {offer.dest_name ? ` → ${offer.dest_name}` : ''}
+                    {offer.hours ? t(` · ${offer.hours} jam`, ` · ${offer.hours} h`) : ''}
+                    {offer.stop_count ? t(` · ${offer.stop_count} hentian`, ` · ${offer.stop_count} stops`) : ''}
+                  </p>
+                  {(offer.flight_no || offer.luggage != null || offer.scheduled_at) && (
+                    <p className="flex flex-wrap items-center gap-2 text-xs">
+                      {offer.flight_no && (
+                        <span className="flex items-center gap-1">
+                          <Plane className="size-3" /> {offer.flight_no}
+                        </span>
+                      )}
+                      {offer.luggage != null && (
+                        <span className="flex items-center gap-1">
+                          <Luggage className="size-3" /> {offer.luggage}
+                        </span>
+                      )}
+                      {offer.scheduled_at && (
+                        <span className="flex items-center gap-1">
+                          <CalendarClock className="size-3" /> {new Date(offer.scheduled_at).toLocaleString(lang === 'ms' ? 'ms-MY' : 'en-MY', { dateStyle: 'short', timeStyle: 'short' })}
+                        </span>
+                      )}
                     </p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {requests.map((r) => (
-                        <li key={r.id} className="rounded-2xl bg-ink-50 p-3 dark:bg-ink-800/60">
-                          <p className="text-sm font-bold">
-                            {r.kind === 'tour' ? t(`Pelancong · ${r.hours} jam · ${r.stop_count} hentian`, `Tour · ${r.hours} h · ${r.stop_count} stops`) : t(`Perjalanan ke ${r.dest_name ?? ''}`, `Ride to ${r.dest_name ?? ''}`)}
-                          </p>
-                          <p className="text-xs text-ink-500">
-                            {t(`Ambil ${formatDistance(r.distance_m)} dari anda`, `Pickup ${formatDistance(r.distance_m)} away`)} · {r.ride_class === 'xl' ? t('XL', 'XL') : t('Kereta', 'Car')} · {rm(r.fare_min)}
-                          </p>
-                          <button type="button" disabled={busy} onClick={() => void act(() => acceptTrip(r.id), t('Tempahan sudah diambil atau tamat.', 'Already taken or expired.'))} className="mt-2 w-full rounded-xl bg-jade-500 py-2 text-sm font-bold text-ink-950">
-                            {t('Terima', 'Accept')}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
                   )}
-                </>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" disabled={busy} onClick={() => void act(() => declineOffer(offer.id), t('Tawaran sudah tamat.', 'The offer has expired.'))} className="rounded-xl bg-ink-500/15 py-2.5 text-sm font-semibold">
+                      {t('Tolak', 'Decline')}
+                    </button>
+                    <button type="button" disabled={busy || offerLeft === 0} onClick={() => void act(() => acceptOffer(offer.id), t('Tawaran sudah tamat atau diambil.', 'The offer expired or was taken.'))} className="rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
+                      {t('Terima', 'Accept')}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {profile.online && !offer && (
+                <p className="flex items-center gap-2 text-sm text-ink-500">
+                  <Loader2 className="size-4 animate-spin" /> {t('Menunggu tawaran… Tawaran dihantar kepada pemandu terdekat dahulu (20 saat).', 'Waiting for offers… They go to the nearest driver first (20 seconds).')}
+                </p>
               )}
               {done && (
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-jade-700 dark:text-jade-300">
@@ -218,22 +306,29 @@ export function DriverDemoPage() {
           {trip && (
             <>
               <p className="text-lg font-black">
-                {trip.status === 'accepted' ? t('Pergi ambil penumpang', 'Go to the pickup') : trip.status === 'arrived' ? t('Menunggu penumpang', 'Waiting for the passenger') : trip.kind === 'tour' ? t('Lawatan sedang berjalan', 'Tour in progress') : t('Hantar ke destinasi', 'Drive to the destination')}
+                {trip.status === 'accepted' ? t('Pergi ambil penumpang', 'Go to the pickup') : trip.status === 'arrived' ? t('Minta PIN penumpang', 'Ask for the passenger’s PIN') : trip.service_type === 'hourly' ? t('Lawatan sedang berjalan', 'Tour in progress') : t('Hantar ke destinasi', 'Drive to the destination')}
               </p>
               <p className="text-xs text-ink-500">
-                {trip.kind === 'tour' ? t(`Pelancong · ${trip.hours} jam`, `Tour · ${trip.hours} h`) : t('Perjalanan', 'Ride')} · {rm(trip.fare_min)} {t('(demo)', '(demo)')}
+                {t(...SERVICE[trip.service_type])} · {catName(trip.category_code)} · {rm(mid(trip.fare_min, trip.fare_max))} {t('(demo)', '(demo)')}
+                {trip.flight_no ? ` · ✈ ${trip.flight_no}` : ''}
+                {trip.luggage != null ? t(` · ${trip.luggage} beg`, ` · ${trip.luggage} bags`) : ''}
               </p>
-              {!(trip.kind === 'tour' && trip.status === 'in_trip') && (
-              <a href={navLink(trip.status === 'in_trip' && trip.dest_lat !== null && trip.dest_lng !== null ? { lat: trip.dest_lat, lng: trip.dest_lng } : { lat: trip.pickup_lat, lng: trip.pickup_lng })} target="_blank" rel="noopener" className="flex items-center justify-center gap-1.5 rounded-xl bg-ink-500/10 py-2 text-sm font-semibold">
-                <Navigation className="size-4" /> {trip.status === 'in_trip' && trip.kind === 'ride' ? t('Navigasi ke destinasi (JalanGo)', 'Navigate to the destination (JalanGo)') : t('Navigasi ke penumpang (JalanGo)', 'Navigate to the passenger (JalanGo)')}
-              </a>
+              {!(trip.status === 'in_trip' && trip.stops.length > 0) && (
+                <a
+                  href={navLink(trip.status === 'in_trip' && trip.dest_lat !== null && trip.dest_lng !== null ? { lat: trip.dest_lat, lng: trip.dest_lng } : { lat: trip.pickup_lat, lng: trip.pickup_lng })}
+                  target="_blank"
+                  rel="noopener"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-ink-500/10 py-2 text-sm font-semibold"
+                >
+                  <Navigation className="size-4" /> {trip.status === 'in_trip' ? t('Navigasi ke destinasi (JalanGo)', 'Navigate to the destination (JalanGo)') : t(`Navigasi ke ${trip.pickup_name ?? 'penumpang'} (JalanGo)`, `Navigate to ${trip.pickup_name ?? 'the passenger'} (JalanGo)`)}
+                </a>
               )}
-              {trip.kind === 'ride' && trip.dest_name && (
+              {trip.dest_name && !trip.stops.length && (
                 <p className="flex items-center gap-1.5 text-sm">
                   <MapPin className="size-4 text-red-500" /> {trip.dest_name}
                 </p>
               )}
-              {trip.kind === 'tour' && (
+              {trip.stops.length > 0 && (
                 <ol className="space-y-1">
                   {trip.stops.map((s, i) => (
                     <li key={`${s.name}-${i}`} className="flex items-center gap-2 text-sm">
@@ -257,41 +352,85 @@ export function DriverDemoPage() {
                 </div>
               )}
               {trip.status === 'arrived' && (
-                <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'in_trip'), t('Tak dapat kemas kini.', 'Couldn’t update.'))} className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
-                  {trip.kind === 'tour' ? t('Mula lawatan', 'Start tour') : t('Mula perjalanan', 'Start trip')}
-                </button>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <ShieldCheck className="size-4" /> {t('PIN penumpang', 'Passenger PIN')}
+                    <input
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      aria-label={t('PIN 4 digit daripada penumpang', '4-digit PIN from the passenger')}
+                      className="ml-auto w-24 rounded-xl bg-ink-50 px-3 py-2 text-center font-mono text-lg tracking-[0.3em] ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy || pin.length !== 4}
+                    onClick={() => void act(() => startWithPin(trip.id, pin), t('PIN salah. Minta penumpang semak semula.', 'Wrong PIN. Ask the passenger to check.'), () => setPin(''))}
+                    className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950 disabled:opacity-40"
+                  >
+                    {trip.service_type === 'hourly' ? t('Sahkan PIN · Mula lawatan', 'Confirm PIN · Start tour') : t('Sahkan PIN · Mula perjalanan', 'Confirm PIN · Start trip')}
+                  </button>
+                </div>
               )}
               {trip.status === 'in_trip' && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(async () => {
-                      const ok = await advanceTrip(trip.id, 'completed');
-                      if (ok) setDone(true);
-                      return ok;
-                    }, t('Tak dapat kemas kini.', 'Couldn’t update.'))
-                  }
-                  className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950"
-                >
-                  {trip.kind === 'tour' ? t('Tamat lawatan', 'End tour') : t('Selesai', 'Finish')}
+                <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'completed'), t('Tak dapat kemas kini.', 'Couldn’t update.'), () => setDone(true))} className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
+                  {trip.service_type === 'hourly' ? t('Tamat lawatan', 'End tour') : t('Selesai', 'Finish')}
                 </button>
               )}
             </>
           )}
           {error && <p className="text-sm text-red-600">{error}</p>}
-          <p className="text-[11px] text-ink-500">{t('Semasa online, kedudukan telefon ini dihantar setiap 5 saat kepada penumpang tempahan anda sahaja. Offline = berhenti.', 'While online, this phone’s position is sent every 5 s, only to the passenger of your booking. Offline = stops.')}</p>
+          <p className="text-[11px] text-ink-500">{t('Semasa online, kedudukan telefon ini dihantar setiap 5 saat; hanya penumpang tempahan anda nampak. Bunyi tawaran hanya bila skrin ini dibuka.', 'While online, this phone’s position is sent every 5 s; only your booking’s passenger sees it. Offer sounds only play while this screen is open.')}</p>
         </div>
       </section>
+
+      {history && (
+        <div className="absolute inset-0 z-20 flex items-end bg-ink-950/40 p-3" onClick={() => setHistory(null)}>
+          <div className="glass mx-auto max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-3xl p-4 shadow-float" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center">
+              <p className="flex-1 font-black">{t('Sejarah & pendapatan (demo)', 'History & earnings (demo)')}</p>
+              <button type="button" onClick={() => setHistory(null)} aria-label={t('Tutup', 'Close')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="mb-2 flex items-center gap-3 text-sm">
+              <span>
+                {t('Selesai', 'Completed')}: <b>{history.filter((h) => h.status === 'completed').length}</b>
+              </span>
+              <span>
+                {t('Pendapatan demo', 'Demo earnings')}: <b>{rm(history.filter((h) => h.status === 'completed').reduce((s, h) => s + mid(h.fare_min, h.fare_max), 0))}</b>
+              </span>
+              {profile.rating ? (
+                <span className="flex items-center gap-0.5">
+                  <Star className="size-3 text-amber-400" fill="currentColor" /> {Number(profile.rating).toFixed(1)}
+                </span>
+              ) : null}
+            </p>
+            <HistoryList rows={history} categories={categories} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function VehicleForm({ profile, setProfile }: { profile: DriverProfile; setProfile: (p: DriverProfile) => void }) {
-  const [t] = useT();
+function VehicleForm({ profile, setProfile, categories }: { profile: DriverProfileV2; setProfile: (p: DriverProfileV2) => void; categories: VehicleCategory[] }) {
+  const [t, lang] = useT();
   const input = 'w-full rounded-xl bg-ink-50 px-3 py-2 text-sm ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10';
   return (
     <div className="grid grid-cols-2 gap-2">
+      <label className="col-span-2 text-xs">
+        {t('Kategori kenderaan', 'Vehicle category')}
+        <select className={input} value={profile.category_code ?? ''} onChange={(e) => setProfile({ ...profile, category_code: e.target.value })}>
+          {categories.map((c) => (
+            <option key={c.code} value={c.code}>
+              {lang === 'en' ? c.name_en : c.name_ms} ({c.seats})
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="col-span-2 text-xs">
         {t('Kenderaan', 'Vehicle')}
         <input className={input} value={profile.vehicle} maxLength={60} onChange={(e) => setProfile({ ...profile, vehicle: e.target.value })} />
@@ -301,17 +440,10 @@ function VehicleForm({ profile, setProfile }: { profile: DriverProfile; setProfi
         <input className={input} value={profile.plate} maxLength={16} onChange={(e) => setProfile({ ...profile, plate: e.target.value.toUpperCase() })} />
       </label>
       <label className="text-xs">
-        <span className="flex items-center gap-1">
-          <Users className="size-3" /> {t('Tempat duduk', 'Seats')}
-        </span>
-        <select className={input} value={profile.seats} onChange={(e) => setProfile({ ...profile, seats: Number(e.target.value) === 6 ? 6 : 4 })}>
-          <option value={4}>{t('4 (Kereta)', '4 (Car)')}</option>
-          <option value={6}>{t('6 (XL)', '6 (XL)')}</option>
-        </select>
+        {t('Operator (pilihan)', 'Operator (optional)')}
+        <input className={input} value={profile.operator_name ?? ''} maxLength={80} placeholder={t('cth. Syarikat Demo', 'e.g. Demo Co.')} onChange={(e) => setProfile({ ...profile, operator_name: e.target.value || null })} />
       </label>
-      <p className="col-span-2 flex items-center gap-1 text-[11px] text-ink-500">
-        <Clock className="size-3" /> {t('Untuk demo, gunakan plat contoh; jangan masukkan maklumat peribadi.', 'For the demo, use a sample plate; don’t enter personal details.')}
-      </p>
+      <p className="col-span-2 text-[11px] text-ink-500">{t('Untuk demo, gunakan plat dan nama contoh; jangan masukkan maklumat peribadi.', 'For the demo, use a sample plate and names; don’t enter personal details.')}</p>
     </div>
   );
 }

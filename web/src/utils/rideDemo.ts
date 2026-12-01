@@ -76,3 +76,61 @@ export function tourQuote(hours: number, ride: RideClass = 'car'): { min: number
   const total = Math.max(1, Math.round(hours)) * TOUR_RATE[ride];
   return { min: total, max: total };
 }
+
+// ─── Tourist Mobility (Investor Demo 2.0) ─────────────────────────────────
+
+export type ServiceType = 'airport' | 'p2p' | 'hourly' | 'multi';
+
+/** A vehicle category from the database (vehicle_categories). */
+export interface VehicleCategory {
+  code: string;
+  name_ms: string;
+  name_en: string;
+  seats: number;
+  luggage: number;
+  features: string[];
+  base: number;
+  per_km: number;
+  per_min: number;
+  per_hour: number;
+  min_fare: number;
+  sort: number;
+}
+
+/**
+ * The same demo fare the server computes (ride_demo_request_v2), for showing
+ * before booking: hourly = hours × rate; otherwise base + km + minutes; never
+ * below the minimum; ±7% in 50 sen steps.
+ */
+export function categoryQuote(
+  c: Pick<VehicleCategory, 'base' | 'per_km' | 'per_min' | 'per_hour' | 'min_fare'>,
+  service: ServiceType,
+  trip: { distanceMeters?: number; durationSeconds?: number; hours?: number },
+): { min: number; max: number } {
+  const n = (x: number | string) => Number(x);
+  const fare =
+    service === 'hourly'
+      ? Math.max(n(c.min_fare), Math.max(1, trip.hours ?? 1) * n(c.per_hour))
+      : Math.max(n(c.min_fare), n(c.base) + ((trip.distanceMeters ?? 0) / 1000) * n(c.per_km) + ((trip.durationSeconds ?? 0) / 60) * n(c.per_min));
+  return { min: Math.round(fare * 0.93 * 2) / 2, max: Math.round(fare * 1.07 * 2) / 2 };
+}
+
+/** Main airports for airport transfers (terminal coordinates, approximate). */
+export const AIRPORTS: { code: string; name: string; lat: number; lng: number }[] = [
+  { code: 'KUL1', name: 'KLIA Terminal 1', lat: 2.7456, lng: 101.7072 },
+  { code: 'KUL2', name: 'KLIA Terminal 2', lat: 2.7429, lng: 101.6857 },
+  { code: 'SZB', name: 'Subang (Sultan Abdul Aziz Shah)', lat: 3.1306, lng: 101.5494 },
+  { code: 'PEN', name: 'Penang International', lat: 5.2971, lng: 100.2769 },
+  { code: 'LGK', name: 'Langkawi International', lat: 6.3297, lng: 99.7287 },
+  { code: 'BKI', name: 'Kota Kinabalu International', lat: 5.9372, lng: 116.0515 },
+  { code: 'KCH', name: 'Kuching International', lat: 1.4847, lng: 110.3469 },
+  { code: 'JHB', name: 'Senai (Johor Bahru)', lat: 1.6413, lng: 103.6697 },
+  { code: 'MKZ', name: 'Melaka International', lat: 2.2656, lng: 102.2523 },
+  { code: 'KBR', name: 'Sultan Ismail Petra (Kota Bharu)', lat: 6.1669, lng: 102.2931 },
+];
+
+/** "MH 123" → "MH123"; null when it doesn't look like a flight number. */
+export function cleanFlightNo(s: string): string | null {
+  const v = s.replace(/\s+/g, '').toUpperCase();
+  return /^[A-Z0-9]{2,8}$/.test(v) ? v : null;
+}

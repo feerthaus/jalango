@@ -1,5 +1,5 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { Car, CarFront, CheckCircle2, Clock, Loader2, Navigation, Star, Trash2, Users, X } from 'lucide-react';
+import { CalendarClock, CarFront, CheckCircle2, Clock, History, Loader2, Luggage, Navigation, Plane, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/RideDemoParts';
@@ -11,96 +11,162 @@ import { DEFAULT_CENTER } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { cancelTrip, myTrip, requestTrip, type PassengerTrip, type TourStop, type TripKind } from '@/services/rideDemoService';
+import { cancelTrip, fetchCategories, myHistory, myTripV2, rateTrip, requestTripV2, type HistoryRow, type TourStop, type TripV2 } from '@/services/rideDemoService';
 import { fetchRoutes } from '@/services/routingService';
-import type { Coordinates, Place, Route } from '@/types';
+import type { Coordinates, Route } from '@/types';
 import { formatDuration } from '@/utils/format';
 import { formatDistance, haversineMeters } from '@/utils/geo';
-import { buildTrack, fareQuote, nearbyStart, playbackMs, pointAt, tourQuote, type RideClass, type Track } from '@/utils/rideDemo';
+import { AIRPORTS, buildTrack, categoryQuote, cleanFlightNo, nearbyStart, playbackMs, pointAt, type ServiceType, type Track, type VehicleCategory } from '@/utils/rideDemo';
 
-type Phase = 'pick' | 'quote' | 'waiting' | 'approach' | 'arrived' | 'trip' | 'done' | 'cancelled';
+type Phase = 'plan' | 'quote' | 'waiting' | 'approach' | 'arrived' | 'trip' | 'done' | 'cancelled';
 type Mode = 'real' | 'sim';
 
 const POLL_MS = 3000;
-/** No demo driver after this long: offer the simulated driver */
 const OFFER_SIM_AFTER_S = 45;
 const MAX_STOPS = 8;
 const rm = (n: number) => `RM ${n.toFixed(2)}`;
-const SIM_DRIVER = { car: { vehicle: 'Perodua Bezza · Putih', plate: 'DEMO 1234' }, xl: { vehicle: 'Toyota Innova · Perak', plate: 'DEMO 5678' } } as const;
+
+/** Used only by the simulation when the database can't be reached (same as the seeded demo rates). */
+const FALLBACK_CATEGORIES: VehicleCategory[] = [
+  { code: 'sedan', name_ms: 'Sedan', name_en: 'Sedan', seats: 4, luggage: 2, features: [], base: 3, per_km: 0.8, per_min: 0.2, per_hour: 40, min_fare: 6, sort: 10 },
+  { code: 'mpv', name_ms: 'MPV', name_en: 'MPV', seats: 6, luggage: 4, features: [], base: 4, per_km: 1.1, per_min: 0.25, per_hour: 55, min_fare: 9, sort: 20 },
+  { code: 'van10', name_ms: 'Van 10 orang', name_en: 'Van (10 seats)', seats: 10, luggage: 8, features: [], base: 8, per_km: 1.6, per_min: 0.3, per_hour: 85, min_fare: 18, sort: 30 },
+];
+
+const SERVICES: { id: ServiceType; ms: string; en: string; Icon: typeof Plane }[] = [
+  { id: 'airport', ms: 'Airport', en: 'Airport', Icon: Plane },
+  { id: 'p2p', ms: 'Terus', en: 'Point-to-point', Icon: Navigation },
+  { id: 'hourly', ms: 'Ikut jam', en: 'Hourly', Icon: Clock },
+  { id: 'multi', ms: 'Banyak hentian', en: 'Multi-stop', Icon: RouteIcon },
+];
+
+interface Leg {
+  pickup: Coordinates;
+  pickupName: string;
+  dest: Coordinates | null;
+  destName: string | null;
+  stops: TourStop[];
+}
 
 /**
- * JalanGo Ride DEMO, passenger side. Two kinds: a ride (A → B, like Grab) and
- * a tour (a driver for some hours with a list of stops, for tourists).
- * Signed in: a real booking that a demo driver on another phone can accept
- * (/demo/driver). Otherwise, or when no driver answers, a simulated driver.
- * Every screen says DEMO; no payment, no real service.
+ * JalanGo Tourist Mobility, passenger side (Investor Demo 2.0): airport
+ * transfer, point-to-point, hourly and multi-stop, in any vehicle category.
+ * Signed in: a real booking dispatched to demo drivers (/demo/driver) with a
+ * PIN to start; otherwise, or with no driver, a simulated driver. DEMO only.
  */
 export function RideDemoPage() {
-  const [t] = useT();
-  usePageMeta({ title: t('JalanGo Ride (demo)', 'JalanGo Ride (demo)'), noindex: true });
+  const [t, lang] = useT();
+  usePageMeta({ title: t('JalanGo Tourist Mobility (demo)', 'JalanGo Tourist Mobility (demo)'), noindex: true });
   const { user } = useAuth();
   const { fix, request } = useLocation();
   const containerRef = useRef<HTMLDivElement>(null);
-  const pickup: Coordinates = fix?.coordinates ?? DEFAULT_CENTER;
-  const map = useRideMap(containerRef, pickup);
+  const here: Coordinates = fix?.coordinates ?? DEFAULT_CENTER;
+  const map = useRideMap(containerRef, here);
   const frame = useRef<number | null>(null);
 
-  const [kind, setKind] = useState<TripKind>('ride');
-  const [phase, setPhase] = useState<Phase>('pick');
+  const [categories, setCategories] = useState<VehicleCategory[]>([]);
+  const [service, setService] = useState<ServiceType>('airport');
+  const [category, setCategory] = useState('sedan');
+  const [phase, setPhase] = useState<Phase>('plan');
   const [mode, setMode] = useState<Mode>('real');
-  const [ride, setRide] = useState<RideClass>('car');
-  const [dest, setDest] = useState<Place | null>(null);
-  const [route, setRoute] = useState<Route | null>(null);
+  // inputs
+  const [airport, setAirport] = useState(AIRPORTS[0].code);
+  const [toAirport, setToAirport] = useState(false);
+  const [place, setPlace] = useState<TourStop | null>(null);
   const [stops, setStops] = useState<TourStop[]>([]);
   const [hours, setHours] = useState(6);
-  const [error, setError] = useState<string | null>(null);
+  const [flight, setFlight] = useState('');
+  const [luggage, setLuggage] = useState(2);
+  const [when, setWhen] = useState(''); // '' = now; else datetime-local value
+  // trip
+  const [leg, setLeg] = useState<Leg | null>(null);
+  const [route, setRoute] = useState<Route | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
-  const [trip, setTrip] = useState<PassengerTrip | null>(null);
+  const [trip, setTrip] = useState<TripV2 | null>(null);
+  const [simPin, setSimPin] = useState('0000');
   const [waitedS, setWaitedS] = useState(0);
   const [remainingS, setRemainingS] = useState(0);
   const [stars, setStars] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   const canBookReal = Boolean(user && supabase);
+  const cats = categories.length ? categories : FALLBACK_CATEGORIES;
+  const cat = cats.find((c) => c.code === category) ?? cats[0];
+  const catName = (c: Pick<VehicleCategory, 'name_ms' | 'name_en'> | null | undefined) => (c ? (lang === 'en' ? c.name_en : c.name_ms) : '');
 
   useEffect(() => request(), [request]);
   useEffect(() => {
-    if (phase === 'pick' || phase === 'quote') map.setPickup(pickup);
-    if (phase === 'pick' && kind === 'ride') map.centerOn(pickup);
-  }, [pickup.lat, pickup.lng, phase, kind, map]);
+    if (!supabase) return;
+    void fetchCategories()
+      .then((c) => c.length && setCategories(c))
+      .catch(() => undefined);
+  }, []);
   useEffect(() => () => void (frame.current && cancelAnimationFrame(frame.current)), []);
 
-  // Tour stops on the map
+  // While planning: show where we are and the chosen places
   useEffect(() => {
-    if (kind !== 'tour') return;
+    if (phase !== 'plan') return;
+    map.setPickup(here);
+    const pts = service === 'hourly' || service === 'multi' ? stops : place ? [place] : [];
     map.setPins(
-      stops.map((s) => ({ lat: s.lat, lng: s.lng })),
-      true,
+      pts.map((s) => ({ lat: s.lat, lng: s.lng })),
+      service === 'hourly' || service === 'multi',
     );
-    if (stops.length) map.fit([[pickup.lng, pickup.lat], ...stops.map((s) => [s.lng, s.lat] as [number, number])]);
-  }, [stops, kind, map, pickup.lat, pickup.lng]);
+    if (pts.length) map.fit([[here.lng, here.lat], ...pts.map((s) => [s.lng, s.lat] as [number, number])]);
+    else map.centerOn(here);
+  }, [phase, service, place, stops, here.lat, here.lng, map]);
 
-  const quote = kind === 'tour' ? tourQuote(hours, ride) : route ? fareQuote(route.distanceMeters, route.durationSeconds, ride) : null;
+  /** Turn the inputs into pickup / destination / stops for the chosen service. */
+  const buildLeg = (): Leg | null => {
+    const me = { pickup: here, pickupName: t('Lokasi anda', 'Your location') };
+    if (service === 'airport') {
+      const a = AIRPORTS.find((x) => x.code === airport)!;
+      if (!place) return null;
+      return toAirport
+        ? { pickup: { lat: place.lat, lng: place.lng }, pickupName: place.name, dest: { lat: a.lat, lng: a.lng }, destName: a.name, stops: [] }
+        : { pickup: { lat: a.lat, lng: a.lng }, pickupName: a.name, dest: { lat: place.lat, lng: place.lng }, destName: place.name, stops: [] };
+    }
+    if (service === 'p2p') return place ? { ...me, dest: { lat: place.lat, lng: place.lng }, destName: place.name, stops: [] } : null;
+    if (service === 'multi') {
+      if (stops.length < 2) return null;
+      const last = stops[stops.length - 1];
+      return { ...me, dest: { lat: last.lat, lng: last.lng }, destName: last.name, stops };
+    }
+    return { ...me, dest: null, destName: null, stops };
+  };
 
-  // ─── Ride: choose destination → real route + fare ───────────────────────
-  const chooseDest = async (p: Place) => {
-    setDest(p);
-    setRoute(null);
+  const getQuote = async () => {
+    const l = buildLeg();
+    if (!l) return;
     setError(null);
+    setLeg(l);
+    setRoute(null);
     setPhase('quote');
-    map.setPins([p.coordinates], false);
+    map.setPickup(l.pickup);
+    map.setPins(l.stops.length ? l.stops.map((s) => ({ lat: s.lat, lng: s.lng })) : l.dest ? [l.dest] : [], l.stops.length > 0);
+    if (!l.dest) {
+      map.drawLine([], 'trip');
+      map.fit([[l.pickup.lng, l.pickup.lat], ...l.stops.map((s) => [s.lng, s.lat] as [number, number])]);
+      return;
+    }
     try {
-      const res = await fetchRoutes(pickup, p.coordinates, { live: true, avoidTolls: false, destinationName: p.name });
+      const via = service === 'multi' ? l.stops.slice(0, -1).map((s) => ({ lat: s.lat, lng: s.lng })) : undefined;
+      const res = await fetchRoutes(l.pickup, l.dest, { live: true, avoidTolls: false, destinationName: l.destName ?? '', via });
       const best = [...res.routes].sort((a, b) => a.durationSeconds - b.durationSeconds)[0];
       setRoute(best);
       const coords = best.geometry.coordinates as [number, number][];
       map.drawLine(coords, 'trip');
       map.fit(coords);
     } catch {
-      setError(t('Tak dapat kira laluan. Cuba destinasi lain.', 'Couldn’t calculate a route. Try another destination.'));
+      setError(t('Tak dapat kira laluan. Cuba tempat lain.', 'Couldn’t calculate a route. Try another place.'));
     }
   };
 
-  // ─── Simulated driver (one phone) ────────────────────────────────────────
+  const quoteFor = (c: VehicleCategory) => categoryQuote(c, service, { distanceMeters: route?.distanceMeters, durationSeconds: route?.durationSeconds, hours });
+  const scheduledIso = when ? new Date(when).toISOString() : null;
+
+  // ─── Simulation ──────────────────────────────────────────────────────────
   const play = useCallback(
     (track: Track, durationS: number, onDone: () => void) => {
       if (frame.current) cancelAnimationFrame(frame.current);
@@ -120,15 +186,17 @@ export function RideDemoPage() {
   );
 
   const runSimulation = async () => {
+    if (!leg) return;
     if (tripId) void cancelTrip(tripId).catch(() => undefined);
     setTripId(null);
     setTrip(null);
     setMode('sim');
+    setSimPin(String(Math.floor(1000 + Math.random() * 9000)));
     setPhase('waiting');
-    const start = nearbyStart(pickup);
+    const start = nearbyStart(leg.pickup);
     let approach: Route | null = null;
     try {
-      const res = await fetchRoutes(start, pickup, { live: true, avoidTolls: false, destinationName: 'pickup' });
+      const res = await fetchRoutes(start, leg.pickup, { live: true, avoidTolls: false, destinationName: 'pickup' });
       approach = [...res.routes].sort((a, b) => a.durationSeconds - b.durationSeconds)[0];
     } catch {
       approach = null;
@@ -136,7 +204,7 @@ export function RideDemoPage() {
     await new Promise((r) => setTimeout(r, 2000));
     const coords = (approach?.geometry.coordinates as [number, number][] | undefined) ?? [
       [start.lng, start.lat],
-      [pickup.lng, pickup.lat],
+      [leg.pickup.lng, leg.pickup.lat],
     ];
     map.drawLine(coords, 'approach');
     map.fit(coords);
@@ -145,10 +213,7 @@ export function RideDemoPage() {
   };
 
   const startSimTrip = () => {
-    if (kind === 'tour' || !route) {
-      setPhase('trip');
-      return;
-    }
+    if (!route) return setPhase('trip');
     const coords = route.geometry.coordinates as [number, number][];
     map.drawLine(coords, 'trip');
     map.fit(coords);
@@ -156,22 +221,26 @@ export function RideDemoPage() {
     play(buildTrack(coords), route.durationSeconds, () => setPhase('done'));
   };
 
-  // ─── Real booking (two phones) ───────────────────────────────────────────
+  // ─── Real booking ────────────────────────────────────────────────────────
   const book = async () => {
-    if (!quote) return;
-    if (!canBookReal) return void runSimulation();
+    if (!leg) return;
+    if (!canBookReal || !categories.length) return void runSimulation();
     setError(null);
     try {
-      const id = await requestTrip({
-        kind,
-        rideClass: ride,
-        pickup,
-        pickupName: t('Lokasi penumpang', 'Passenger location'),
-        dest: kind === 'ride' ? dest?.coordinates : null,
-        destName: kind === 'ride' ? dest?.name : null,
-        stops: kind === 'tour' ? stops : [],
-        hours: kind === 'tour' ? hours : null,
-        fare: quote,
+      const id = await requestTripV2({
+        service_type: service,
+        category,
+        pickup: leg.pickup,
+        pickup_name: leg.pickupName,
+        dest: leg.dest,
+        dest_name: leg.destName,
+        stops: leg.stops,
+        hours: service === 'hourly' ? hours : null,
+        scheduled_at: scheduledIso,
+        flight_no: service === 'airport' ? cleanFlightNo(flight) : null,
+        luggage: service === 'airport' ? luggage : null,
+        distance_m: route?.distanceMeters,
+        duration_s: route?.durationSeconds,
       });
       setMode('real');
       setTripId(id);
@@ -182,22 +251,21 @@ export function RideDemoPage() {
     }
   };
 
-  // Follow the real booking
   useEffect(() => {
     if (mode !== 'real' || !tripId) return;
     let alive = true;
     const load = async () => {
-      const tr = await myTrip(tripId).catch(() => null);
+      const tr = await myTripV2(tripId).catch(() => null);
       if (!alive || !tr) return;
       setTrip(tr);
       const driverAt = tr.driver_lat !== null && tr.driver_lng !== null ? { lat: tr.driver_lat, lng: tr.driver_lng } : null;
       if (driverAt) map.showCar(driverAt, tr.driver_heading ?? 0);
       const target = tr.status === 'in_trip' && tr.dest_lat !== null && tr.dest_lng !== null ? { lat: tr.dest_lat, lng: tr.dest_lng } : { lat: tr.pickup_lat, lng: tr.pickup_lng };
-      // rough ETA: straight line at 25 km/h in town
       if (driverAt) setRemainingS(Math.round(haversineMeters(driverAt, target) / (25_000 / 3600)));
-      const next: Phase =
-        tr.status === 'accepted' ? 'approach' : tr.status === 'arrived' ? 'arrived' : tr.status === 'in_trip' ? 'trip' : tr.status === 'completed' ? 'done' : tr.status === 'cancelled' || tr.expired ? 'cancelled' : 'waiting';
-      setPhase(next);
+      if (tr.rating) setStars(tr.rating);
+      setPhase(
+        tr.status === 'accepted' ? 'approach' : tr.status === 'arrived' ? 'arrived' : tr.status === 'in_trip' ? 'trip' : tr.status === 'completed' ? 'done' : tr.status === 'cancelled' || tr.expired ? 'cancelled' : 'waiting',
+      );
     };
     void load();
     const id = window.setInterval(load, POLL_MS);
@@ -209,35 +277,42 @@ export function RideDemoPage() {
     };
   }, [mode, tripId, map]);
 
+  const rate = (n: number) => {
+    setStars(n);
+    if (mode === 'real' && tripId) void rateTrip(tripId, n).catch(() => undefined);
+  };
+
   const reset = () => {
     if (frame.current) cancelAnimationFrame(frame.current);
-    if (mode === 'real' && tripId && (phase === 'waiting' || phase === 'approach' || phase === 'arrived')) void cancelTrip(tripId).catch(() => undefined);
+    if (mode === 'real' && tripId && ['waiting', 'approach', 'arrived'].includes(phase)) void cancelTrip(tripId).catch(() => undefined);
     map.showCar(null);
     map.drawLine([], 'trip');
-    map.setPins([], false);
-    setDest(null);
+    setLeg(null);
     setRoute(null);
-    setStops([]);
     setTripId(null);
     setTrip(null);
     setStars(0);
     setError(null);
     setMode('real');
-    setPhase('pick');
+    setPhase('plan');
   };
 
-  const switchKind = (k: TripKind) => {
-    reset();
-    setKind(k);
+  const pickService = (s: ServiceType) => {
+    setService(s);
+    setPlace(null);
+    setStops([]);
+    setError(null);
   };
 
-  const driver =
-    mode === 'sim'
-      ? SIM_DRIVER[ride]
-      : { vehicle: trip?.driver_vehicle ?? t('Kereta demo', 'Demo car'), plate: trip?.driver_plate ?? t('DEMO', 'DEMO') };
+  const ready = service === 'p2p' ? Boolean(place) : service === 'airport' ? Boolean(place) : service === 'multi' ? stops.length >= 2 : stops.length >= 1;
   const mins = Math.max(1, Math.round(remainingS / 60));
-  const finalFare = quote ? (quote.min + quote.max) / 2 : 0;
-  const tourStops: TourStop[] = mode === 'real' && trip ? trip.stops : stops;
+  const pin = mode === 'sim' ? simPin : trip?.pin ?? '';
+  const shownCat = mode === 'real' && trip ? { name_ms: trip.category_name_ms ?? '', name_en: trip.category_name_en ?? '' } : cat;
+  const fare = mode === 'real' && trip?.fare_min != null && trip.fare_max != null ? (Number(trip.fare_min) + Number(trip.fare_max)) / 2 : cat ? (quoteFor(cat).min + quoteFor(cat).max) / 2 : 0;
+  const driverInfo =
+    mode === 'sim'
+      ? { vehicle: `${catName(cat)} · ${t('Putih', 'White')}`, plate: 'DEMO 1234', operator: t('Operator Demo Sdn Bhd', 'Demo Operator Sdn Bhd'), rating: 4.9, trips: 128 }
+      : { vehicle: trip?.driver_vehicle ?? '', plate: trip?.driver_plate ?? '', operator: trip?.driver_operator ?? null, rating: trip?.driver_rating ?? null, trips: trip?.driver_trips ?? 0 };
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-ink-100 dark:bg-ink-950">
@@ -245,79 +320,212 @@ export function RideDemoPage() {
         <div ref={containerRef} className="h-full w-full" />
       </div>
       <DemoHeader
-        title={t('JalanGo Ride', 'JalanGo Ride')}
+        title={t('JalanGo Tourist Mobility', 'JalanGo Tourist Mobility')}
         right={
-          <Link to="/demo/driver" className="rounded-full bg-ink-500/10 px-2 py-0.5 text-[11px] font-semibold">
-            {t('Mod pemandu', 'Driver mode')}
-          </Link>
+          <>
+            {canBookReal && (
+              <button type="button" onClick={() => setShowHistory(true)} aria-label={t('Sejarah perjalanan', 'Trip history')} className="grid size-7 place-items-center rounded-full bg-ink-500/10">
+                <History className="size-4" />
+              </button>
+            )}
+            <Link to="/demo/driver" className="rounded-full bg-ink-500/10 px-2 py-0.5 text-[11px] font-semibold">
+              {t('Pemandu', 'Driver')}
+            </Link>
+          </>
         }
       />
 
       <section className="absolute inset-x-0 bottom-0 z-10 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-        <div className="glass mx-auto max-h-[62dvh] max-w-md overflow-y-auto rounded-3xl p-4 shadow-float">
-          {phase === 'pick' && (
-            <div className="space-y-3">
-              <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 dark:bg-ink-900">
-                {(['ride', 'tour'] as const).map((k) => (
-                  <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => switchKind(k)} className={cn('rounded-lg py-2 text-sm font-semibold', kind === k ? 'bg-white shadow-sm dark:bg-ink-700' : 'text-ink-500')}>
-                    {k === 'ride' ? t('Perjalanan', 'Ride') : t('Pelancong', 'Tour')}
+        <div className="glass mx-auto max-h-[64dvh] max-w-md space-y-3 overflow-y-auto rounded-3xl p-4 shadow-float">
+          {phase === 'plan' && (
+            <>
+              <div role="tablist" aria-label={t('Jenis servis', 'Service')} className="grid grid-cols-4 gap-1 rounded-xl bg-ink-100 p-1 dark:bg-ink-900">
+                {SERVICES.map(({ id, ms, en, Icon }) => (
+                  <button key={id} type="button" role="tab" aria-selected={service === id} onClick={() => pickService(id)} className={cn('flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold', service === id ? 'bg-white shadow-sm dark:bg-ink-700' : 'text-ink-500')}>
+                    <Icon className="size-4" /> {t(ms, en)}
                   </button>
                 ))}
               </div>
-              {!fix && <p className="text-[11px] text-amber-700 dark:text-amber-300">{t('Lokasi anda belum tersedia: titik ambil contoh di Kuala Lumpur.', 'Your location isn’t available yet: sample pickup in Kuala Lumpur.')}</p>}
-              {kind === 'ride' ? (
-                <>
-                  <p className="text-lg font-black">{t('Nak ke mana?', 'Where to?')}</p>
-                  <PlaceSearchBox placeholder={t('Cari destinasi', 'Search for a destination')} onPick={(p) => void chooseDest(p)} />
-                </>
-              ) : (
-                <TourBuilder stops={stops} setStops={setStops} hours={hours} setHours={setHours} ride={ride} setRide={setRide} onBook={() => void book()} canBookReal={canBookReal} />
+              {!fix && <p className="text-[11px] text-amber-700 dark:text-amber-300">{t('Lokasi anda belum tersedia: titik contoh di Kuala Lumpur.', 'Your location isn’t available yet: sample point in Kuala Lumpur.')}</p>}
+
+              {service === 'airport' && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 text-xs font-semibold dark:bg-ink-900">
+                    <button type="button" aria-pressed={!toAirport} onClick={() => setToAirport(false)} className={cn('rounded-lg py-1.5', !toAirport && 'bg-white dark:bg-ink-700')}>
+                      {t('Dari airport', 'From the airport')}
+                    </button>
+                    <button type="button" aria-pressed={toAirport} onClick={() => setToAirport(true)} className={cn('rounded-lg py-1.5', toAirport && 'bg-white dark:bg-ink-700')}>
+                      {t('Ke airport', 'To the airport')}
+                    </button>
+                  </div>
+                  <select value={airport} onChange={(e) => setAirport(e.target.value)} aria-label={t('Lapangan terbang', 'Airport')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
+                    {AIRPORTS.map((a) => (
+                      <option key={a.code} value={a.code}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                  {place ? (
+                    <ChosenPlace label={toAirport ? t('Ambil di', 'Pick up at') : t('Hantar ke', 'Drop off at')} name={place.name} onClear={() => setPlace(null)} />
+                  ) : (
+                    <PlaceSearchBox placeholder={toAirport ? t('Hotel / tempat ambil', 'Hotel / pickup place') : t('Hotel / destinasi', 'Hotel / destination')} onPick={(p) => setPlace({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng })} />
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs">
+                      <span className="flex items-center gap-1">
+                        <Plane className="size-3" /> {t('No. penerbangan', 'Flight no.')}
+                      </span>
+                      <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123', 'e.g. MH123')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
+                    </label>
+                    <label className="text-xs">
+                      <span className="flex items-center gap-1">
+                        <Luggage className="size-3" /> {t('Beg', 'Bags')}
+                      </span>
+                      <input type="number" min={0} max={20} value={luggage} onChange={(e) => setLuggage(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
+                    </label>
+                  </div>
+                </div>
               )}
+
+              {service === 'p2p' &&
+                (place ? (
+                  <ChosenPlace label={t('Ke', 'To')} name={place.name} onClear={() => setPlace(null)} />
+                ) : (
+                  <PlaceSearchBox placeholder={t('Cari destinasi', 'Search for a destination')} onPick={(p) => setPlace({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng })} />
+                ))}
+
+              {(service === 'hourly' || service === 'multi') && (
+                <div className="space-y-2">
+                  <p className="text-xs text-ink-500">
+                    {service === 'hourly'
+                      ? t('Pemandu dan kenderaan untuk beberapa jam. Tambah tempat lawatan (sekurang-kurangnya satu).', 'A driver and vehicle for some hours. Add places to visit (at least one).')
+                      : t('Beberapa hentian mengikut turutan; hentian terakhir ialah destinasi.', 'Several stops in order; the last stop is the destination.')}
+                  </p>
+                  {stops.length < MAX_STOPS && (
+                    <PlaceSearchBox
+                      placeholder={t('Tambah hentian', 'Add a stop')}
+                      onPick={(p) => setStops(stops.some((s) => s.name === p.name) ? stops : [...stops, { name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng }])}
+                    />
+                  )}
+                  <StopList stops={stops} onRemove={(i) => setStops(stops.filter((_, j) => j !== i))} />
+                  {service === 'hourly' && (
+                    <label className="flex items-center gap-2 text-sm font-semibold">
+                      <Clock className="size-4" /> {t('Berapa jam?', 'How many hours?')}
+                      <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
+                        {[2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
+                          <option key={h} value={h}>
+                            {t(`${h} jam`, `${h} hours`)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <CalendarClock className="size-4" /> {t('Bila?', 'When?')}
+                <input
+                  type="datetime-local"
+                  value={when}
+                  onChange={(e) => setWhen(e.target.value)}
+                  aria-label={t('Masa ambil (kosong = sekarang)', 'Pickup time (empty = now)')}
+                  className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 text-xs ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
+                />
+              </label>
+              <p className="-mt-2 text-[11px] text-ink-500">{when ? t('Tempahan dijadualkan: pemandu ditawarkan 30 minit sebelum masa ambil.', 'Scheduled: drivers get the offer 30 minutes before pickup.') : t('Kosong = ambil sekarang.', 'Empty = pick up now.')}</p>
+
+              <button type="button" disabled={!ready} onClick={() => void getQuote()} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
+                {t('Lihat kenderaan & harga', 'See vehicles & prices')}
+              </button>
               {!canBookReal && <SignInNote />}
               {error && <p className="text-sm text-red-600">{error}</p>}
-            </div>
+            </>
           )}
 
-          {phase === 'quote' && dest && (
-            <div className="space-y-3">
+          {phase === 'quote' && leg && (
+            <>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-ink-500">{t('Dari lokasi anda ke', 'From your location to')}</p>
-                  <p className="truncate font-bold">{dest.name}</p>
+                  <p className="text-xs text-ink-500">
+                    {SERVICES.find((s) => s.id === service) && t(SERVICES.find((s) => s.id === service)!.ms, SERVICES.find((s) => s.id === service)!.en)}
+                    {when && ` · ${new Date(when).toLocaleString(lang === 'ms' ? 'ms-MY' : 'en-MY', { dateStyle: 'medium', timeStyle: 'short' })}`}
+                  </p>
+                  <p className="truncate font-bold">
+                    {leg.pickupName} → {service === 'hourly' ? t(`${hours} jam · ${leg.stops.length} hentian`, `${hours} h · ${leg.stops.length} stops`) : leg.destName}
+                  </p>
                 </div>
-                <button type="button" onClick={reset} aria-label={t('Tukar destinasi', 'Change destination')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
+                <button type="button" onClick={reset} aria-label={t('Ubah', 'Change')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
                   <X className="size-4" />
                 </button>
               </div>
               {error && <p className="text-sm text-red-600">{error}</p>}
-              {!route && !error && (
+              {leg.dest && !route && !error ? (
                 <p className="flex items-center gap-2 text-sm text-ink-500">
-                  <Loader2 className="size-4 animate-spin" /> {t('Mengira laluan dan tambang…', 'Working out the route and fare…')}
+                  <Loader2 className="size-4 animate-spin" /> {t('Mengira laluan dan harga…', 'Working out the route and prices…')}
                 </p>
-              )}
-              {route && (
+              ) : (
                 <>
-                  <p className="text-xs text-ink-500">
-                    {formatDistance(route.distanceMeters)} · {formatDuration(route.durationSeconds)} {t('(laluan sebenar, trafik semasa)', '(real route, current traffic)')}
-                  </p>
-                  <ClassPicker ride={ride} setRide={setRide} price={(c) => fareQuote(route.distanceMeters, route.durationSeconds, c)} />
-                  <p className="text-[11px] text-ink-500">{t('Tambang ialah anggaran demo (asas + per km + per minit), bukan tarif sebenar.', 'Fares are a demo estimate (base + per km + per minute), not a real tariff.')}</p>
+                  {route && (
+                    <p className="text-xs text-ink-500">
+                      {formatDistance(route.distanceMeters)} · {formatDuration(route.durationSeconds)} {t('(laluan sebenar, trafik semasa)', '(real route, current traffic)')}
+                    </p>
+                  )}
+                  <ul role="radiogroup" aria-label={t('Kategori kenderaan', 'Vehicle category')} className="space-y-2">
+                    {cats.map((c) => {
+                      const q = quoteFor(c);
+                      const tooSmall = service === 'airport' && luggage > c.luggage;
+                      return (
+                        <li key={c.code}>
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={category === c.code}
+                            disabled={tooSmall}
+                            onClick={() => setCategory(c.code)}
+                            className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left ring-2 disabled:opacity-40', category === c.code ? 'bg-jade-500/10 ring-jade-500' : 'ring-ink-200 dark:ring-ink-700')}
+                          >
+                            <CarFront className="size-6 shrink-0" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-bold">{catName(c)}</span>
+                              <span className="flex items-center gap-2 text-[11px] text-ink-500">
+                                <Users className="size-3" /> {c.seats} <Luggage className="size-3" /> {c.luggage}
+                                {c.features.includes('wheelchair') && ` · ${t('kerusi roda', 'wheelchair')}`}
+                                {c.features.includes('premium') && ` · ${t('premium', 'premium')}`}
+                              </span>
+                            </span>
+                            <span className="text-right text-sm font-black tabular-nums">{q.min === q.max ? rm(q.min) : `${rm(q.min)}–${q.max.toFixed(2)}`}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="text-[11px] text-ink-500">{t('Harga demo daripada kadar kategori (dikira semula di pelayan), bukan tarif sebenar.', 'Demo prices from the category rates (recomputed on the server), not a real tariff.')}</p>
                   <button type="button" onClick={() => void book()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
-                    <CarFront className="size-5" /> {canBookReal ? t('Tempah (demo)', 'Book (demo)') : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
+                    <CarFront className="size-5" /> {canBookReal ? (when ? t('Jadualkan (demo)', 'Schedule (demo)') : t('Tempah (demo)', 'Book (demo)')) : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
                   </button>
                 </>
               )}
-            </div>
+            </>
           )}
 
           {phase === 'waiting' && (
             <div className="space-y-3 text-center">
-              <Loader2 className="mx-auto size-8 animate-spin text-jade-500" />
-              <p className="font-bold">{t('Mencari pemandu demo berhampiran…', 'Finding a demo driver nearby…')}</p>
-              {mode === 'real' && (
-                <p className="text-xs text-ink-500">{t('Pemandu demo boleh terima dari telefon lain di /demo/driver.', 'A demo driver can accept from another phone at /demo/driver.')}</p>
+              {trip?.searching_for === 'scheduled' ? <CalendarClock className="mx-auto size-8 text-jade-500" /> : <Loader2 className="mx-auto size-8 animate-spin text-jade-500" />}
+              <p className="font-bold">
+                {trip?.searching_for === 'scheduled'
+                  ? t('Tempahan dijadualkan', 'Booking scheduled')
+                  : trip?.searching_for === 'offered'
+                    ? t('Pemandu sedang menimbang tawaran…', 'A driver is considering the offer…')
+                    : t('Mencari pemandu terdekat…', 'Finding the nearest driver…')}
+              </p>
+              {trip?.scheduled_at && (
+                <p className="text-sm text-ink-500">
+                  {new Date(trip.scheduled_at).toLocaleString(lang === 'ms' ? 'ms-MY' : 'en-MY', { dateStyle: 'medium', timeStyle: 'short' })} · {t('pemandu ditawarkan 30 minit sebelum', 'drivers get it 30 minutes before')}
+                </p>
               )}
-              {mode === 'real' && waitedS >= OFFER_SIM_AFTER_S && (
+              {mode === 'real' && trip?.searching_for !== 'scheduled' && <p className="text-xs text-ink-500">{t('Tawaran dihantar kepada pemandu terdekat dahulu (20 saat setiap pemandu).', 'The offer goes to the nearest driver first (20 seconds each).')}</p>}
+              {mode === 'real' && trip?.searching_for !== 'scheduled' && waitedS >= OFFER_SIM_AFTER_S && (
                 <button type="button" onClick={() => void runSimulation()} className="w-full rounded-2xl bg-ink-500/10 py-2.5 text-sm font-semibold">
                   {t('Tiada pemandu? Guna pemandu simulasi', 'No driver? Use a simulated driver')}
                 </button>
@@ -329,62 +537,70 @@ export function RideDemoPage() {
           )}
 
           {(phase === 'approach' || phase === 'arrived' || phase === 'trip') && (
-            <div className="space-y-3">
+            <>
               <p className="text-lg font-black">
                 {phase === 'approach'
                   ? t(`Pemandu tiba dalam ~${mins} min`, `Driver arrives in ~${mins} min`)
                   : phase === 'arrived'
                     ? t('Pemandu sudah tiba', 'Your driver is here')
-                    : kind === 'tour'
+                    : service === 'hourly'
                       ? t('Lawatan sedang berjalan', 'Tour in progress')
-                      : t(`Tiba di destinasi dalam ~${mins} min`, `Arriving in ~${mins} min`)}
+                      : t(`Tiba dalam ~${mins} min`, `Arriving in ~${mins} min`)}
               </p>
-              <DriverCard vehicle={driver.vehicle} plate={driver.plate} simulated={mode === 'sim'} />
-              {mode === 'real' && <p className="text-[11px] text-ink-500">{t('Kedudukan pemandu dikemas kini setiap 3 saat.', 'The driver’s position updates every 3 seconds.')}</p>}
-              {kind === 'ride' && phase === 'trip' && dest && (
-                <p className="flex items-center gap-1.5 text-sm text-ink-600 dark:text-ink-300">
-                  <Navigation className="size-4" /> {dest.name}
+              {phase !== 'trip' && pin && (
+                <div className="flex items-center gap-3 rounded-2xl bg-jade-500/15 p-3">
+                  <ShieldCheck className="size-6 shrink-0 text-jade-700 dark:text-jade-300" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold">{t('PIN naik kenderaan: beri kepada pemandu', 'Boarding PIN: give it to the driver')}</p>
+                    <p className="font-mono text-2xl font-black tracking-[0.3em]">{pin}</p>
+                  </div>
+                </div>
+              )}
+              <DriverCard vehicle={`${driverInfo.vehicle}${catName(shownCat) ? ` · ${catName(shownCat)}` : ''}`} plate={driverInfo.plate} simulated={mode === 'sim'} />
+              {(driverInfo.operator || driverInfo.rating) && (
+                <p className="flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
+                  {driverInfo.operator && <span className="truncate">{driverInfo.operator}</span>}
+                  {driverInfo.rating && (
+                    <span className="flex items-center gap-0.5">
+                      <Star className="size-3 text-amber-400" fill="currentColor" /> {Number(driverInfo.rating).toFixed(1)} · {t(`${driverInfo.trips} perjalanan`, `${driverInfo.trips} trips`)}
+                    </span>
+                  )}
                 </p>
               )}
-              {kind === 'tour' && (phase === 'trip' || phase === 'arrived') && <StopList stops={tourStops} />}
+              {mode === 'real' && <p className="text-[11px] text-ink-500">{t('Kedudukan pemandu dikemas kini setiap 3 saat.', 'The driver’s position updates every 3 seconds.')}</p>}
+              {leg && leg.stops.length > 0 && (phase === 'trip' || phase === 'arrived') && <StopList stops={mode === 'real' && trip ? trip.stops : leg.stops} />}
               {mode === 'sim' && phase === 'arrived' && (
                 <button type="button" onClick={startSimTrip} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
-                  {kind === 'tour' ? t('Mula lawatan (demo)', 'Start tour (demo)') : t('Mula perjalanan (demo)', 'Start trip (demo)')}
+                  {t('Pemandu masukkan PIN · Mula (demo)', 'Driver enters the PIN · Start (demo)')}
                 </button>
               )}
-              {mode === 'sim' && kind === 'tour' && phase === 'trip' && (
+              {mode === 'sim' && phase === 'trip' && !route && (
                 <button type="button" onClick={() => setPhase('done')} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
-                  {t('Tamat lawatan (demo)', 'End tour (demo)')}
+                  {t('Tamat (demo)', 'End (demo)')}
                 </button>
               )}
-              {mode === 'real' && phase !== 'trip' && <p className="text-[11px] text-ink-500">{t('Pemandu akan tekan "Mula" bila anda sudah naik.', 'The driver taps "Start" once you are in the car.')}</p>}
               {phase !== 'trip' && (
                 <button type="button" onClick={reset} className="w-full text-sm font-semibold text-red-600">
                   {t('Batal tempahan', 'Cancel booking')}
                 </button>
               )}
-            </div>
+            </>
           )}
 
           {phase === 'done' && (
             <div className="space-y-3 text-center">
               <CheckCircle2 className="mx-auto size-10 text-jade-500" />
-              <p className="text-lg font-black">{kind === 'tour' ? t('Lawatan selesai', 'Tour finished') : t('Anda telah tiba', 'You have arrived')}</p>
-              {kind === 'ride' && dest && route && (
-                <p className="text-sm text-ink-500">
-                  {dest.name} · {formatDistance(route.distanceMeters)} · {formatDuration(route.durationSeconds)}
-                </p>
-              )}
-              {kind === 'tour' && <p className="text-sm text-ink-500">{t(`${tourStops.length} hentian · ${trip?.hours ?? hours} jam`, `${tourStops.length} stops · ${trip?.hours ?? hours} hours`)}</p>}
-              <p className="text-2xl font-black tabular-nums">{rm(trip?.fare_min != null && trip.fare_max != null ? (Number(trip.fare_min) + Number(trip.fare_max)) / 2 : finalFare)}</p>
+              <p className="text-lg font-black">{service === 'hourly' ? t('Lawatan selesai', 'Tour finished') : t('Anda telah tiba', 'You have arrived')}</p>
+              <p className="text-2xl font-black tabular-nums">{rm(fare)}</p>
               <p className="text-[11px] text-ink-500">{t('Tambang demo: tiada bayaran dikenakan.', 'Demo fare: nothing is charged.')}</p>
-              <div className="flex justify-center gap-1" role="radiogroup" aria-label={t('Nilai pemandu (demo)', 'Rate the driver (demo)')}>
+              <div className="flex justify-center gap-1" role="radiogroup" aria-label={t('Nilai pemandu', 'Rate the driver')}>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(`${n} bintang`, `${n} stars`)} onClick={() => setStars(n)}>
+                  <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(`${n} bintang`, `${n} stars`)} onClick={() => rate(n)}>
                     <Star className={cn('size-7', n <= stars ? 'text-amber-400' : 'text-ink-300')} fill={n <= stars ? 'currentColor' : 'none'} />
                   </button>
                 ))}
               </div>
+              {mode === 'real' && stars > 0 && <p className="text-[11px] text-jade-700 dark:text-jade-300">{t('Penilaian disimpan.', 'Rating saved.')}</p>}
               <button type="button" onClick={reset} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
                 {t('Tempah lagi', 'Book again')}
               </button>
@@ -401,107 +617,42 @@ export function RideDemoPage() {
           )}
         </div>
       </section>
+
+      {showHistory && <HistorySheet onClose={() => setShowHistory(false)} categories={cats} />}
     </div>
   );
 }
 
-function ClassPicker({ ride, setRide, price }: { ride: RideClass; setRide: (c: RideClass) => void; price: (c: RideClass) => { min: number; max: number } }) {
+function ChosenPlace({ label, name, onClear }: { label: string; name: string; onClear: () => void }) {
   const [t] = useT();
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {(['car', 'xl'] as const).map((c) => {
-        const q = price(c);
-        return (
-          <button key={c} type="button" onClick={() => setRide(c)} aria-pressed={ride === c} className={cn('rounded-2xl p-3 text-left ring-2', ride === c ? 'bg-jade-500/10 ring-jade-500' : 'ring-ink-200 dark:ring-ink-700')}>
-            <span className="flex items-center gap-1.5 text-sm font-bold">
-              {c === 'car' ? <Car className="size-4" /> : <Users className="size-4" />}
-              {c === 'car' ? t('Kereta (4)', 'Car (4)') : t('XL (6)', 'XL (6)')}
-            </span>
-            <span className="mt-1 block text-base font-black tabular-nums">{q.min === q.max ? rm(q.min) : `${rm(q.min)} – ${q.max.toFixed(2)}`}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function TourBuilder({
-  stops,
-  setStops,
-  hours,
-  setHours,
-  ride,
-  setRide,
-  onBook,
-  canBookReal,
-}: {
-  stops: TourStop[];
-  setStops: (s: TourStop[]) => void;
-  hours: number;
-  setHours: (h: number) => void;
-  ride: RideClass;
-  setRide: (c: RideClass) => void;
-  onBook: () => void;
-  canBookReal: boolean;
-}) {
-  const [t] = useT();
-  return (
-    <div className="space-y-3">
-      <p className="text-lg font-black">{t('Pemandu pelancong', 'Tour driver')}</p>
-      <p className="text-xs text-ink-500">{t('Pemandu dan kereta untuk beberapa jam, mengikut senarai tempat lawatan anda.', 'A driver and car for some hours, following your list of places to visit.')}</p>
-      {stops.length < MAX_STOPS && (
-        <PlaceSearchBox
-          placeholder={t('Tambah tempat lawatan', 'Add a place to visit')}
-          onPick={(p) => setStops(stops.some((s) => s.name === p.name) ? stops : [...stops, { name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng }])}
-        />
-      )}
-      {stops.length > 0 && (
-        <ol className="divide-y divide-ink-100 rounded-2xl bg-ink-50 dark:divide-ink-800 dark:bg-ink-800/50">
-          {stops.map((s, i) => (
-            <li key={`${s.name}-${i}`} className="flex items-center gap-2 px-3 py-2">
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-black text-white">{i + 1}</span>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
-              <button type="button" onClick={() => setStops(stops.filter((_, j) => j !== i))} aria-label={t(`Buang: ${s.name}`, `Remove: ${s.name}`)} className="grid size-7 place-items-center rounded-full text-ink-500 hover:bg-ink-200 dark:hover:bg-ink-700">
-                <Trash2 className="size-3.5" />
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <Clock className="size-4" /> {t('Berapa jam?', 'How many hours?')}
-        <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
-          {[2, 3, 4, 5, 6, 8, 10].map((h) => (
-            <option key={h} value={h}>
-              {t(`${h} jam`, `${h} hours`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <ClassPicker ride={ride} setRide={setRide} price={(c) => tourQuote(hours, c)} />
-      <p className="text-[11px] text-ink-500">{t('Kadar demo sejam (Kereta RM40, XL RM55), bukan tarif sebenar.', 'Demo hourly rate (Car RM40, XL RM55), not a real tariff.')}</p>
-      <button type="button" disabled={stops.length === 0} onClick={onBook} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
-        <CarFront className="size-5" /> {canBookReal ? t('Tempah pemandu pelancong (demo)', 'Book a tour driver (demo)') : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
+    <div className="flex items-center gap-2 rounded-2xl bg-ink-50 px-3 py-2.5 dark:bg-ink-800/60">
+      <span className="text-xs text-ink-500">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+      <button type="button" onClick={onClear} aria-label={t('Tukar tempat', 'Change place')} className="grid size-7 place-items-center rounded-full hover:bg-ink-500/10">
+        <X className="size-3.5" />
       </button>
     </div>
   );
 }
 
-function StopList({ stops }: { stops: TourStop[] }) {
+function StopList({ stops, onRemove }: { stops: TourStop[]; onRemove?: (i: number) => void }) {
   const [t] = useT();
   if (!stops.length) return null;
   return (
-    <div>
-      <p className="mb-1 text-xs font-semibold text-ink-500">{t('Tempat lawatan', 'Places to visit')}</p>
-      <ol className="space-y-1">
-        {stops.map((s, i) => (
-          <li key={`${s.name}-${i}`} className="flex items-center gap-2 text-sm">
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-violet-600 text-[10px] font-black text-white">{i + 1}</span>
-            <span className="truncate">{s.name}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <ol className="divide-y divide-ink-100 rounded-2xl bg-ink-50 dark:divide-ink-800 dark:bg-ink-800/50">
+      {stops.map((s, i) => (
+        <li key={`${s.name}-${i}`} className="flex items-center gap-2 px-3 py-2">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-violet-600 text-[11px] font-black text-white">{i + 1}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
+          {onRemove && (
+            <button type="button" onClick={() => onRemove(i)} aria-label={t(`Buang: ${s.name}`, `Remove: ${s.name}`)} className="grid size-7 place-items-center rounded-full text-ink-500 hover:bg-ink-200 dark:hover:bg-ink-700">
+              <Trash2 className="size-3.5" />
+            </button>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -514,5 +665,66 @@ function SignInNote() {
         {t('Log masuk', 'Sign in')}
       </Link>
     </p>
+  );
+}
+
+const SERVICE_LABEL: Record<ServiceType, [string, string]> = { airport: ['Airport', 'Airport'], p2p: ['Terus', 'Point-to-point'], hourly: ['Ikut jam', 'Hourly'], multi: ['Banyak hentian', 'Multi-stop'] };
+const STATUS_LABEL: Record<string, [string, string]> = {
+  requested: ['Menunggu', 'Waiting'],
+  accepted: ['Diterima', 'Accepted'],
+  arrived: ['Pemandu tiba', 'Driver here'],
+  in_trip: ['Dalam perjalanan', 'In progress'],
+  completed: ['Selesai', 'Completed'],
+  cancelled: ['Dibatalkan', 'Cancelled'],
+};
+
+/** Shared by passenger and driver pages: the last trips with fare and rating. */
+export function HistoryList({ rows, categories }: { rows: HistoryRow[]; categories: VehicleCategory[] }) {
+  const [t, lang] = useT();
+  if (!rows.length) return <p className="text-sm text-ink-500">{t('Belum ada perjalanan.', 'No trips yet.')}</p>;
+  return (
+    <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+      {rows.map((r) => {
+        const c = categories.find((x) => x.code === r.category_code);
+        const at = r.ended_at ?? r.accepted_at ?? r.created_at;
+        return (
+          <li key={r.id} className="py-2 text-sm">
+            <p className="flex items-center gap-2 font-semibold">
+              <span className="min-w-0 flex-1 truncate">{r.dest_name ?? (r.hours ? t(`${r.hours} jam`, `${r.hours} h`) : r.pickup_name)}</span>
+              {r.fare_min != null && <span className="tabular-nums">RM {((Number(r.fare_min) + Number(r.fare_max ?? r.fare_min)) / 2).toFixed(2)}</span>}
+            </p>
+            <p className="text-xs text-ink-500">
+              {t(...SERVICE_LABEL[r.service_type === 'p2p' && r.hours ? 'hourly' : r.service_type])}
+              {c && ` · ${lang === 'en' ? c.name_en : c.name_ms}`} · {t(...(STATUS_LABEL[r.status] ?? [r.status, r.status]))}
+              {at && ` · ${new Date(at).toLocaleDateString(lang === 'ms' ? 'ms-MY' : 'en-MY', { day: 'numeric', month: 'short' })}`}
+              {r.rating ? ` · ${'★'.repeat(r.rating)}` : ''}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function HistorySheet({ onClose, categories }: { onClose: () => void; categories: VehicleCategory[] }) {
+  const [t] = useT();
+  const [rows, setRows] = useState<HistoryRow[] | null>(null);
+  useEffect(() => {
+    void myHistory()
+      .then(setRows)
+      .catch(() => setRows([]));
+  }, []);
+  return (
+    <div className="absolute inset-0 z-20 flex items-end bg-ink-950/40 p-3" onClick={onClose}>
+      <div className="glass mx-auto max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-3xl p-4 shadow-float" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-2 flex items-center">
+          <p className="flex-1 font-black">{t('Sejarah perjalanan (demo)', 'Trip history (demo)')}</p>
+          <button type="button" onClick={onClose} aria-label={t('Tutup', 'Close')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
+            <X className="size-4" />
+          </button>
+        </div>
+        {rows === null ? <Loader2 className="mx-auto size-6 animate-spin" /> : <HistoryList rows={rows} categories={categories} />}
+      </div>
+    </div>
   );
 }

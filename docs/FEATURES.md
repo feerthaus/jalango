@@ -352,7 +352,18 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
     - Tiada Realtime: polling sahaja.
     - Ujian tempatan: `scripts/ride-demo/ride_demo_local_test.sql` (19/19). Ujian dua pelayar (penumpang dan pemandu) terhadap Supabase tempatan: aliran Perjalanan dan Pelancong lulus hujung ke hujung.
   - **Privasi:** halaman Privasi (BM/EN) menerangkan data demo; tarikh 1 Dis 2026.
-  - **Belum ada:** bayaran, padanan automatik, sejarah perjalanan, notifikasi, rating yang disimpan. Operasi sebenar memerlukan syarikat dan lesen perantaraan APAD.
+  - **Belum ada (Fasa 2):** bayaran, padanan automatik, sejarah perjalanan, notifikasi, rating yang disimpan (padanan, sejarah dan rating ditambah dalam Tourist Mobility di bawah). Operasi sebenar memerlukan syarikat dan lesen perantaraan APAD.
+- **Tourist Mobility / Investor Demo 2.0 (1 Dis 2026, migrasi `20261216000000_tourist_mobility_m1.sql`, tambahan sahaja):**
+  - **Empat perkhidmatan** di `/demo/ride`: **Lapangan terbang** (10 lapangan terbang Malaysia, arah ke/dari, nombor penerbangan, bilangan beg), **Terus** (A ke B), **Ikut jam** (2–10 jam, tempat lawatan) dan **Banyak hentian**.
+  - **Kategori kenderaan fleksibel** dalam jadual `vehicle_categories` (bukan lagi Kereta/XL tetap): Sedan, MPV, Van 10 orang, Premium, Mesra OKU. Setiap kategori ada tempat duduk, had beg dan kadar sendiri; admin boleh tambah atau ubah. Kategori yang terlalu kecil untuk bilangan beg dimatikan.
+  - **Tambang dikira di pelayan** daripada kadar kategori; nilai daripada klien diabaikan. Klien hanya memaparkan anggaran yang sama (`categoryQuote`).
+  - **Tempahan berjadual** sehingga 14 hari ke hadapan; dihantar kepada pemandu dari 30 minit sebelum masa.
+  - **Padanan pintar:** tempahan ditawarkan kepada **seorang** pemandu terdekat (kategori sama, online, kedudukan < 2 minit, dalam 30 km, tidak sibuk) selama **20 saat**, dengan bunyi dan getaran. Tolak atau tamat → pemandu seterusnya. Dikira semasa pemandu polling (tiada penjadual).
+  - **PIN 4 digit** dijana di pelayan: pemandu mesti masukkan PIN penumpang untuk mula perjalanan.
+  - Kad pemandu menunjukkan operator dan purata rating. **Rating disimpan**; **sejarah** untuk penumpang dan pemandu (dengan pendapatan demo).
+  - Tempahan v1 (tanpa kategori) masih berfungsi melalui fungsi lama; fungsi lama tidak boleh mengambil tempahan v2.
+  - Ujian tempatan: `scripts/ride-demo/tourist_mobility_local_test.sql` (30/30) dan ujian v1 (19/19).
+  - **Masih simulasi:** tiada bayaran, tiada notifikasi push (bunyi hanya bila skrin dibuka), tiada pengesahan pemandu sebenar.
 - **Kod:**
   - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
   - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)
