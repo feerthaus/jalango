@@ -330,8 +330,35 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
   6. **Anda telah tiba**: tambang demo, rating bintang (tidak disimpan), dan **Tempah lagi**.
   - Masa dimainkan dengan laju (10–30 saat setiap bahagian) supaya sesuai untuk video pitch.
 - **Data dan privasi:** tiada apa-apa disimpan atau dihantar kepada sesiapa; tiada migrasi. Lokasi hanya digunakan dalam telefon dan untuk mengira laluan (seperti navigasi biasa). Halaman Privasi tidak berubah.
-- **Belum ada (Fasa 2, perlu kelulusan dan migrasi):** dua telefon sebenar (penumpang dan pemandu), padanan pemandu sebenar, lokasi live pemandu, sejarah perjalanan, bayaran. Operasi sebenar memerlukan syarikat dan lesen perantaraan APAD.
-- **Kod:** `web/src/pages/RideDemoPage.tsx`, `web/src/utils/rideDemo.ts` (ujian `rideDemo.test.ts`), laluan dalam `App.tsx`.
+- **Fasa 2 (1 Dis 2026): tempahan sebenar antara dua telefon, versi DEMO.**
+  - **Penumpang (`/demo/ride`), dua tab:**
+    - **Perjalanan:** dari A ke B, seperti Grab.
+    - **Pelancong:** pemandu dan kereta untuk 2–10 jam, dengan senarai sehingga 8 tempat lawatan. Kadar demo sejam: Kereta RM40, XL RM55.
+    - Bila log masuk, tempahan dihantar kepada **pemandu demo sebenar** di telefon lain. Status dan kedudukan pemandu dikemas kini setiap 3 saat, dengan anggaran masa tiba (garis lurus, 25 km/j).
+    - Jika tiada pemandu dalam 45 saat, atau tanpa log masuk: **pemandu simulasi** (Fasa 1).
+  - **Pemandu (`/demo/driver`, perlu log masuk):**
+    - Isi kenderaan, plat demo dan tempat duduk, kemudian **Online**.
+    - Nampak tempahan dalam 30 km (30 minit terakhir), dengan jarak dan tambang.
+    - **Terima** → **Saya sudah tiba** → **Mula perjalanan/lawatan** → **Selesai/Tamat lawatan**, atau **Lepaskan**.
+    - Pautan **Navigasi** membuka JalanGo pada titik ambil, destinasi atau setiap tempat lawatan.
+    - Kedudukan dihantar setiap 5 saat semasa online.
+  - **Pangkalan data:** migrasi `20261215000000_ride_demo.sql` (tambahan sahaja).
+    - Jadual `ride_demo_drivers` dan `ride_demo_trips` **tiada sebarang hak akses klien**; semua melalui fungsi `ride_demo_*` (security definer).
+    - Pemandu tidak pernah nampak ID akaun penumpang, dan penumpang tidak nampak ID akaun pemandu.
+    - Satu tempahan terbuka bagi setiap penumpang; maksimum 30 tempahan sehari.
+    - Tempahan terbuka tamat selepas 30 minit.
+    - Dua pemandu tidak boleh mengambil tempahan yang sama, dan status tidak boleh dilangkau.
+    - Tempahan lebih 30 hari dipadam.
+    - Tiada Realtime: polling sahaja.
+    - Ujian tempatan: `scripts/ride-demo/ride_demo_local_test.sql` (19/19). Ujian dua pelayar (penumpang dan pemandu) terhadap Supabase tempatan: aliran Perjalanan dan Pelancong lulus hujung ke hujung.
+  - **Privasi:** halaman Privasi (BM/EN) menerangkan data demo; tarikh 1 Dis 2026.
+  - **Belum ada:** bayaran, padanan automatik, sejarah perjalanan, notifikasi, rating yang disimpan. Operasi sebenar memerlukan syarikat dan lesen perantaraan APAD.
+- **Kod:**
+  - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
+  - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)
+  - `services/rideDemoService.ts`
+  - `utils/rideDemo.ts` (ujian `rideDemo.test.ts`)
+  - laluan dalam `App.tsx`
 
 ## Pilihan laluan: elak tol, elak lebuh raya, perbandingan (30 Nov 2026)
 Permintaan pemilik: ada pengguna mahu cepat, ada yang tidak mahu tol; ikut kebiasaan Waze dan Google Maps.

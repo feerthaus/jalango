@@ -68,3 +68,11 @@ export function nearbyStart(pickup: Coordinates, meters = 1200, angleDeg = 135):
 export function playbackMs(durationSeconds: number): number {
   return Math.round(Math.min(30_000, Math.max(10_000, durationSeconds * 15)));
 }
+
+/** Demo hourly rates for a tour (driver and car for the day). Illustrative, not a tariff. */
+export const TOUR_RATE = { car: 40, xl: 55 } as const;
+
+export function tourQuote(hours: number, ride: RideClass = 'car'): { min: number; max: number } {
+  const total = Math.max(1, Math.round(hours)) * TOUR_RATE[ride];
+  return { min: total, max: total };
+}

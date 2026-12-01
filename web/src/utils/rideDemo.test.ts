@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { haversineMeters } from './geo';
-import { buildTrack, fareQuote, nearbyStart, playbackMs, pointAt } from './rideDemo';
+import { buildTrack, fareQuote, nearbyStart, playbackMs, pointAt, tourQuote } from './rideDemo';
 
 describe('fareQuote (demo model)', () => {
   it('base + per km + per minute, as a ±7% range in 50 sen steps', () => {
@@ -47,5 +47,12 @@ describe('nearbyStart / playbackMs', () => {
     expect(playbackMs(60)).toBe(10_000);
     expect(playbackMs(1200)).toBe(18_000);
     expect(playbackMs(5000)).toBe(30_000);
+  });
+});
+
+describe('tourQuote', () => {
+  it('is hours × the hourly demo rate', () => {
+    expect(tourQuote(6, 'car')).toEqual({ min: 240, max: 240 });
+    expect(tourQuote(4, 'xl')).toEqual({ min: 220, max: 220 });
   });
 });
