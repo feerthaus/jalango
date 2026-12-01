@@ -202,6 +202,13 @@ describe('buildDirectionsUrl', () => {
     expect(u.searchParams.get('annotations')).toBe('maxspeed');
   });
 
+  it('avoids highways with exclude=motorway, alone or with tolls', () => {
+    const a = { lng: 101.68, lat: 3.13 };
+    const b = { lng: 101.7, lat: 3.15 };
+    expect(buildDirectionsUrl(a, b, { avoidMotorways: true }).searchParams.get('exclude')).toBe('motorway');
+    expect(buildDirectionsUrl(a, b, { avoidMotorways: true, avoidTolls: true }).searchParams.get('exclude')).toBe('toll,motorway');
+  });
+
   it('walks to a station on the walking profile, without tolls, traffic or heading', () => {
     const u = buildDirectionsUrl({ lat: 3.15, lng: 101.71 }, { lat: 3.158, lng: 101.713 }, { walking: true, avoidTolls: true, heading: 90 });
     expect(u.pathname).toContain('/mapbox/walking/');

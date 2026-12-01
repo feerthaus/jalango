@@ -31,6 +31,9 @@ interface RoutingValue {
   avoidedFloods: number;
   error: string | null;
   avoidTolls: boolean;
+  /** keep off highways (expressways), remembered like avoidTolls */
+  avoidMotorways: boolean;
+  setAvoidMotorways: (on: boolean) => void;
   /** On foot (e.g. to a train station): walking routes, no tolls or traffic */
   walking: boolean;
   progress: RouteProgress | null;
@@ -74,6 +77,28 @@ const POOR_ACCURACY_M = 75;
 const GPS_GAP_MS = 15_000;
 const REROUTE_COOLDOWN_MS = 15_000;
 
+const PREFS_KEY = 'jalango:route-prefs';
+interface RoutePrefs {
+  avoidTolls: boolean;
+  avoidMotorways: boolean;
+}
+/** Avoid tolls / highways, remembered on this phone (private mode: defaults). */
+function loadRoutePrefs(): RoutePrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<RoutePrefs>;
+    return { avoidTolls: v.avoidTolls === true, avoidMotorways: v.avoidMotorways === true };
+  } catch {
+    return { avoidTolls: false, avoidMotorways: false };
+  }
+}
+function saveRoutePrefs(p: RoutePrefs) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch {
+    /* storage blocked */
+  }
+}
+
 export function RoutingProvider({ children }: { children: ReactNode }) {
   const { fix, request: requestLocation } = useLocation();
   const { searchMode } = useServiceStatus();
@@ -87,7 +112,10 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [avoidedFloods, setAvoidedFloods] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [avoidTolls, setAvoidTollsState] = useState(false);
+  // Avoid tolls / highways are remembered on this phone for the next trips
+  const [avoidTolls, setAvoidTollsState] = useState(() => loadRoutePrefs().avoidTolls);
+  const [avoidMotorways, setAvoidMotorwaysState] = useState(() => loadRoutePrefs().avoidMotorways);
+  useEffect(() => saveRoutePrefs({ avoidTolls, avoidMotorways }), [avoidTolls, avoidMotorways]);
   const [walking, setWalking] = useState(false);
   const walkingRef = useRef(false);
   walkingRef.current = walking;
@@ -156,6 +184,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
           // fetchRoutes falls back to the straight-line preview if it really is down.
           live: searchMode !== 'demo',
           avoidTolls,
+          avoidMotorways,
           walking: walkingRef.current,
           destinationName: destination.name,
           via: viaRef.current,
@@ -176,6 +205,8 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
             res = { routes: [saved], mode: 'live', notice: 'Tiada isyarat: meneruskan laluan yang tersimpan.' };
           }
         }
+        // Fastest first in the list (a reroute keeps Mapbox's order for its U-turn check)
+        if (!isReroute) res = { ...res, routes: [...res.routes].sort((a, b) => a.durationSeconds - b.durationSeconds) };
         setRoutes(res.routes);
         // Progress belongs to the old route (its step index may not exist on the new one)
         setProgress(null);
@@ -249,6 +280,13 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
   const setAvoidTolls = useCallback(
     (on: boolean) => {
       setAvoidTollsState(on);
+      if (destination && status !== 'navigating') queueMicrotask(request);
+    },
+    [destination, status, request],
+  );
+  const setAvoidMotorways = useCallback(
+    (on: boolean) => {
+      setAvoidMotorwaysState(on);
       if (destination && status !== 'navigating') queueMicrotask(request);
     },
     [destination, status, request],
@@ -590,6 +628,8 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
       avoidedFloods,
       error,
       avoidTolls,
+      avoidMotorways,
+      setAvoidMotorways,
       walking,
       progress,
       rerouting,
@@ -614,7 +654,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
       clearShortcut,
       finishedTripId,
     }),
-    [status, destination, routes, selectedIndex, selectedRoute, mode, notice, avoidedFloods, error, avoidTolls, walking, progress, rerouting, resumedTo, planRoute, navigateTo, request, setAvoidTolls, startNavigation, endNavigation, clearRoute, shortcut, shortcutTitle, applyShortcut, applyCommunityRoute, followPath, clearShortcut, stop, addStop, clearStop, finishedTripId],
+    [status, destination, routes, selectedIndex, selectedRoute, mode, notice, avoidedFloods, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, progress, rerouting, resumedTo, planRoute, navigateTo, request, setAvoidTolls, startNavigation, endNavigation, clearRoute, shortcut, shortcutTitle, applyShortcut, applyCommunityRoute, followPath, clearShortcut, stop, addStop, clearStop, finishedTripId],
   );
 
   return <RoutingContext.Provider value={value}>{children}</RoutingContext.Provider>;

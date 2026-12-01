@@ -318,6 +318,16 @@ Maklum balas pemilik: kad terlalu banyak sehingga jalan tidak kelihatan; amaran 
   - Pautan kad tempat: "Waktu buka & review di Google Maps".
 - **Kod:** `LiveShareBanner.tsx` (`compact`), `ItineraryChip.tsx` (`compact`), `AreaAlertBanner.tsx`, `useAreaAlertsNav.ts` (`NAV_MAX_RADIUS_M`), `areaAlertKinds.ts`, `routeProgress.ts` (`fastestIndex`), `RoutingContext.tsx`, `PlaceCard.tsx`.
 
+## Pilihan laluan: elak tol, elak lebuh raya, perbandingan (30 Nov 2026)
+Permintaan pemilik: ada pengguna mahu cepat, ada yang tidak mahu tol; ikut kebiasaan Waze dan Google Maps.
+- **Pilihan lalai = paling cepat:** senarai laluan disusun mengikut masa (terpantas di atas) dan yang terpantas dipilih. Selepas tersasar, logik elak pusingan U kekal.
+- **Butang "Elak tol" dan "Elak lebuh raya"** di bawah tajuk panel laluan (memandu sahaja; tiada dalam tab Awam atau jalan kaki):
+  - Pelayan menghantar Mapbox `exclude=toll` dan/atau `exclude=motorway` (`avoidMotorways` dalam `/api/directions`).
+  - **Diingat dalam telefon** (`localStorage` `jalango:route-prefs`) untuk perjalanan seterusnya, dengan nota "Diingat untuk perjalanan seterusnya".
+- **Label perbandingan** pada setiap pilihan selain yang terpantas, contohnya **"+6 min · jimat tol ~RM8"** (`compareToFastest` dalam `utils/tripCost.ts`; anggaran tol nilai tengah, kereta sahaja).
+- Elak lebuh raya belum diuji dengan Mapbox sebenar (perlu disemak selepas deploy).
+- **Kod:** `RoutePanel.tsx` (`OptionToggle`), `RoutingContext.tsx`, `services/routingService.ts`, `server/src/routes/directions.ts`, `server/src/services/directions.ts`. Ujian: `directions.test.ts`, `tripCost.test.ts`.
+
 ## Safety & Alert Fasa 1: Risiko laluan (30 Nov 2026)
 Keputusan pemilik (30 Nov 2026): Safety & Alert System dikeluarkan daripada KIV. Fasa 1 hanya menggunakan data yang sudah ada: tiada sumber baharu, tiada migrasi, dan tiada data baharu dihantar.
 - **Kad "Risiko laluan"** di panel laluan, di atas pilihan laluan, untuk laluan yang dipilih (memandu dan berjalan). Kad ini menggantikan banner cuaca di panel laluan.

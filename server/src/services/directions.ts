@@ -156,7 +156,7 @@ export function normalizeRoute(r: MbRoute, index: number): Route {
   };
 }
 
-type DirectionsOpts = { avoidTolls?: boolean; via?: Coordinates[]; heading?: number; walking?: boolean; avoidPoints?: Coordinates[] };
+type DirectionsOpts = { avoidTolls?: boolean; avoidMotorways?: boolean; via?: Coordinates[]; heading?: number; walking?: boolean; avoidPoints?: Coordinates[] };
 
 /** Most points a route may be asked to avoid (e.g. impassable floods). */
 export const MAX_AVOID = 10;
@@ -189,6 +189,7 @@ export function buildDirectionsUrl(from: Coordinates, to: Coordinates, opts: Dir
   // Tolls and spots to keep away from (impassable floods): exclude=toll,point(lng lat),…
   const exclude = [
     ...(opts.avoidTolls ? ['toll'] : []),
+    ...(opts.avoidMotorways ? ['motorway'] : []),
     ...(opts.avoidPoints ?? []).slice(0, MAX_AVOID).map((p) => `point(${p.lng.toFixed(5)} ${p.lat.toFixed(5)})`),
   ];
   if (exclude.length) url.searchParams.set('exclude', exclude.join(','));

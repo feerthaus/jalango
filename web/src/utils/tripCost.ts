@@ -98,3 +98,24 @@ export function pickFuelPrice(prices: Record<string, number> | undefined): { pri
   if (typeof prices.ron95 === 'number' && prices.ron95 > 0) return { price: prices.ron95, label: 'RON95' };
   return null;
 }
+
+/**
+ * How a route compares with the fastest one: minutes slower and the toll it
+ * saves (middle of the two estimates), e.g. "+6 min · jimat tol ~RM8".
+ * Null for the fastest route itself, or when there's nothing worth saying.
+ */
+export function compareToFastest(
+  route: { durationSeconds: number; hasTolls: boolean; tollMeters?: number; tollFare?: number; distanceMeters: number },
+  fastest: { durationSeconds: number; hasTolls: boolean; tollMeters?: number; tollFare?: number; distanceMeters: number },
+  vehicle: 'car' | 'motorcycle' = 'car',
+): { extraMin: number; tollSaving: number } | null {
+  if (route === fastest) return null;
+  const extraMin = Math.max(0, Math.round((route.durationSeconds - fastest.durationSeconds) / 60));
+  const mid = (r: typeof route) => {
+    const e = tollEstimate(r, vehicle);
+    return e ? (e.min + e.max) / 2 : 0;
+  };
+  const tollSaving = Math.round(mid(fastest) - mid(route));
+  if (extraMin === 0 && tollSaving < 1) return null;
+  return { extraMin, tollSaving: Math.max(0, tollSaving) };
+}
