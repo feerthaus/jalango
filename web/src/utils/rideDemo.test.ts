@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { haversineMeters } from './geo';
-import { buildTrack, fareQuote, nearbyStart, playbackMs, pointAt, tourQuote } from './rideDemo';
+import { buildTrack, categoryQuote, cleanFlightNo, fareQuote, nearbyStart, playbackMs, pointAt, tourQuote } from './rideDemo';
 
 describe('fareQuote (demo model)', () => {
   it('base + per km + per minute, as a ±7% range in 50 sen steps', () => {
@@ -54,5 +54,26 @@ describe('tourQuote', () => {
   it('is hours × the hourly demo rate', () => {
     expect(tourQuote(6, 'car')).toEqual({ min: 240, max: 240 });
     expect(tourQuote(4, 'xl')).toEqual({ min: 220, max: 220 });
+  });
+});
+
+describe('categoryQuote (mirrors the server)', () => {
+  const sedan = { base: 3, per_km: 0.8, per_min: 0.2, per_hour: 40, min_fare: 6 };
+  it('distance + time for point-to-point (same as the server test: RM9.00–10.00)', () => {
+    expect(categoryQuote(sedan, 'p2p', { distanceMeters: 4600, durationSeconds: 840 })).toEqual({ min: 9, max: 10 });
+  });
+  it('hours × rate for hourly', () => {
+    expect(categoryQuote({ base: 8, per_km: 1.6, per_min: 0.3, per_hour: 85, min_fare: 18 }, 'hourly', { hours: 6 })).toEqual({ min: 474.5, max: 545.5 });
+  });
+  it('accepts numbers sent as strings (Postgres numeric) and the minimum fare', () => {
+    expect(categoryQuote({ base: '3', per_km: '0.8', per_min: '0.2', per_hour: '40', min_fare: '6' } as never, 'p2p', { distanceMeters: 100, durationSeconds: 30 })).toEqual({ min: 5.5, max: 6.5 });
+  });
+});
+
+describe('cleanFlightNo', () => {
+  it('normalises flight numbers', () => {
+    expect(cleanFlightNo('mh 123')).toBe('MH123');
+    expect(cleanFlightNo('a')).toBeNull();
+    expect(cleanFlightNo('AK-6000')).toBeNull();
   });
 });

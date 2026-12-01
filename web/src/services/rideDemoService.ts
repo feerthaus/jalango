@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { Coordinates } from '@/types';
-import type { RideClass } from '@/utils/rideDemo';
+import type { RideClass, ServiceType, VehicleCategory } from '@/utils/rideDemo';
 
 /**
  * JalanGo Ride DEMO (phase 2): real bookings between two phones, for investor
@@ -160,3 +160,172 @@ export async function driverTrip(): Promise<DriverTrip | null> {
 export function advanceTrip(id: string, status: 'requested' | 'arrived' | 'in_trip' | 'completed'): Promise<boolean> {
   return rpc<boolean>('ride_demo_advance', { p_id: id, p_status: status });
 }
+
+// ─── Tourist Mobility v2 (Investor Demo 2.0) ───────────────────────────────
+
+
+export interface TripV2 {
+  id: string;
+  service_type: ServiceType;
+  status: TripStatus;
+  expired: boolean;
+  /** while requested: 'scheduled' (not due yet), 'offered' (a driver is deciding), 'searching' */
+  searching_for: 'scheduled' | 'offered' | 'searching' | null;
+  category_code: string | null;
+  category_name_ms: string | null;
+  category_name_en: string | null;
+  pickup_lat: number;
+  pickup_lng: number;
+  pickup_name: string | null;
+  dest_lat: number | null;
+  dest_lng: number | null;
+  dest_name: string | null;
+  stops: TourStop[];
+  hours: number | null;
+  scheduled_at: string | null;
+  flight_no: string | null;
+  luggage: number | null;
+  fare_min: number | null;
+  fare_max: number | null;
+  pin: string | null;
+  rating: number | null;
+  driver_vehicle: string | null;
+  driver_plate: string | null;
+  driver_operator: string | null;
+  driver_rating: number | null;
+  driver_trips: number | null;
+  driver_lat: number | null;
+  driver_lng: number | null;
+  driver_heading: number | null;
+}
+
+export interface HistoryRow {
+  id: string;
+  service_type: ServiceType;
+  status: TripStatus;
+  category_code: string | null;
+  pickup_name: string | null;
+  dest_name: string | null;
+  hours: number | null;
+  fare_min: number | null;
+  fare_max: number | null;
+  rating: number | null;
+  created_at?: string;
+  accepted_at?: string | null;
+  ended_at: string | null;
+}
+
+export interface Offer {
+  id: string;
+  service_type: ServiceType;
+  category_code: string;
+  pickup_lat: number;
+  pickup_lng: number;
+  pickup_name: string | null;
+  dest_lat: number | null;
+  dest_lng: number | null;
+  dest_name: string | null;
+  stop_count: number;
+  hours: number | null;
+  scheduled_at: string | null;
+  flight_no: string | null;
+  luggage: number | null;
+  fare_min: number | null;
+  fare_max: number | null;
+  offer_expires_at: string;
+  distance_m: number;
+}
+
+export interface DriverTripV2 {
+  id: string;
+  service_type: ServiceType;
+  status: TripStatus;
+  category_code: string | null;
+  pickup_lat: number;
+  pickup_lng: number;
+  pickup_name: string | null;
+  dest_lat: number | null;
+  dest_lng: number | null;
+  dest_name: string | null;
+  stops: TourStop[];
+  hours: number | null;
+  scheduled_at: string | null;
+  flight_no: string | null;
+  luggage: number | null;
+  fare_min: number | null;
+  fare_max: number | null;
+}
+
+export interface DriverProfileV2 {
+  online: boolean;
+  vehicle: string;
+  plate: string;
+  category_code: string | null;
+  operator_name: string | null;
+  rating?: number | null;
+  completed?: number;
+}
+
+/** Active vehicle categories (public configuration), in display order. */
+export async function fetchCategories(): Promise<VehicleCategory[]> {
+  const { data, error } = await client().from('vehicle_categories').select('code,name_ms,name_en,seats,luggage,features,base,per_km,per_min,per_hour,min_fare,sort').order('sort');
+  if (error) throw new RideDemoError(error.message);
+  return (data ?? []) as VehicleCategory[];
+}
+
+export function requestTripV2(p: {
+  service_type: ServiceType;
+  category: string;
+  pickup: Coordinates;
+  pickup_name: string;
+  dest?: Coordinates | null;
+  dest_name?: string | null;
+  stops?: TourStop[];
+  hours?: number | null;
+  scheduled_at?: string | null;
+  flight_no?: string | null;
+  luggage?: number | null;
+  distance_m?: number;
+  duration_s?: number;
+}): Promise<string> {
+  return rpc<string>('ride_demo_request_v2', {
+    p: {
+      service_type: p.service_type,
+      category: p.category,
+      pickup_lat: p.pickup.lat,
+      pickup_lng: p.pickup.lng,
+      pickup_name: p.pickup_name,
+      dest_lat: p.dest?.lat ?? null,
+      dest_lng: p.dest?.lng ?? null,
+      dest_name: p.dest_name ?? null,
+      stops: p.stops ?? [],
+      hours: p.hours ?? null,
+      scheduled_at: p.scheduled_at ?? null,
+      flight_no: p.flight_no ?? null,
+      luggage: p.luggage ?? null,
+      distance_m: Math.round(p.distance_m ?? 0),
+      duration_s: Math.round(p.duration_s ?? 0),
+    },
+  });
+}
+
+export async function myTripV2(id: string): Promise<TripV2 | null> {
+  return one(await rpc<TripV2[]>('ride_demo_my_trip_v2', { p_id: id }));
+}
+export const myHistory = () => rpc<HistoryRow[]>('ride_demo_my_history');
+export const rateTrip = (id: string, stars: number) => rpc<boolean>('ride_demo_rate', { p_id: id, p_stars: stars });
+
+export function setDriverV2(p: DriverProfileV2): Promise<void> {
+  return rpc<void>('ride_demo_set_driver_v2', { p_online: p.online, p_vehicle: p.vehicle, p_plate: p.plate, p_category: p.category_code, p_operator: p.operator_name });
+}
+export async function myDriverV2(): Promise<DriverProfileV2 | null> {
+  return one(await rpc<DriverProfileV2[]>('ride_demo_my_driver_v2'));
+}
+export const myOffers = () => rpc<Offer[]>('ride_demo_my_offers');
+export const declineOffer = (id: string) => rpc<boolean>('ride_demo_decline', { p_id: id });
+export const acceptOffer = (id: string) => rpc<boolean>('ride_demo_accept_v2', { p_id: id });
+export async function driverTripV2(): Promise<DriverTripV2 | null> {
+  return one(await rpc<DriverTripV2[]>('ride_demo_driver_trip_v2'));
+}
+export const startWithPin = (id: string, pin: string) => rpc<boolean>('ride_demo_start_with_pin', { p_id: id, p_pin: pin });
+export const driverHistory = () => rpc<HistoryRow[]>('ride_demo_driver_history');
