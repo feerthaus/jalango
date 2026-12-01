@@ -318,6 +318,21 @@ Maklum balas pemilik: kad terlalu banyak sehingga jalan tidak kelihatan; amaran 
   - Pautan kad tempat: "Waktu buka & review di Google Maps".
 - **Kod:** `LiveShareBanner.tsx` (`compact`), `ItineraryChip.tsx` (`compact`), `AreaAlertBanner.tsx`, `useAreaAlertsNav.ts` (`NAV_MAX_RADIUS_M`), `areaAlertKinds.ts`, `routeProgress.ts` (`fastestIndex`), `RoutingContext.tsx`, `PlaceCard.tsx`.
 
+## Prototaip e-hailing untuk pelabur: JalanGo Ride (DEMO, Fasa 1) (1 Dis 2026)
+Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk penumpang biasa seperti Grab.
+- **Halaman `/demo/ride`** (berasingan daripada app utama, `noindex`, tiada pautan dari menu). Setiap skrin ditanda **DEMO**: "Prototaip untuk demonstrasi sahaja: tiada tempahan sebenar, tiada pemandu sebenar, tiada bayaran."
+- **Aliran:**
+  1. Titik ambil = lokasi GPS anda (atau contoh di KL jika tiada lokasi).
+  2. Cari destinasi (carian JalanGo sebenar).
+  3. Laluan dan masa sebenar (Mapbox, trafik semasa), dan **anggaran tambang demo** untuk Kereta (4) dan XL (6): asas RM3 + RM0.80/km + RM0.20/min, minimum RM6, XL ×1.4, julat ±7%. Ini bukan tarif sebenar (`utils/rideDemo.ts`).
+  4. **Tempah (demo)** → "Mencari pemandu…" → **Pemandu Demo** (nama, kereta dan plat "DEMO 1234", jelas fiksyen) bergerak di peta dari ~1.2 km ke titik ambil melalui laluan sebenar, dengan kiraan masa tiba.
+  5. "Pemandu sudah tiba" → **Mula perjalanan (demo)** → kereta bergerak ke destinasi.
+  6. **Anda telah tiba**: tambang demo, rating bintang (tidak disimpan), dan **Tempah lagi**.
+  - Masa dimainkan dengan laju (10–30 saat setiap bahagian) supaya sesuai untuk video pitch.
+- **Data dan privasi:** tiada apa-apa disimpan atau dihantar kepada sesiapa; tiada migrasi. Lokasi hanya digunakan dalam telefon dan untuk mengira laluan (seperti navigasi biasa). Halaman Privasi tidak berubah.
+- **Belum ada (Fasa 2, perlu kelulusan dan migrasi):** dua telefon sebenar (penumpang dan pemandu), padanan pemandu sebenar, lokasi live pemandu, sejarah perjalanan, bayaran. Operasi sebenar memerlukan syarikat dan lesen perantaraan APAD.
+- **Kod:** `web/src/pages/RideDemoPage.tsx`, `web/src/utils/rideDemo.ts` (ujian `rideDemo.test.ts`), laluan dalam `App.tsx`.
+
 ## Pilihan laluan: elak tol, elak lebuh raya, perbandingan (30 Nov 2026)
 Permintaan pemilik: ada pengguna mahu cepat, ada yang tidak mahu tol; ikut kebiasaan Waze dan Google Maps.
 - **Pilihan lalai = paling cepat:** senarai laluan disusun mengikut masa (terpantas di atas) dan yang terpantas dipilih. Selepas tersasar, logik elak pusingan U kekal.
