@@ -3,6 +3,8 @@
 -- One transaction, rolled back; every row must be t.
 \set ON_ERROR_STOP 0
 begin;
+-- other local demo drivers (e.g. from a browser test) would win the dispatch; take them offline (rolled back)
+update public.ride_demo_drivers set online = false;
 insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at) select ('00000000-0000-0000-0000-0000000001'||x)::uuid,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',x||'@tm.local',now(),now() from unnest(array['a1','d1','d2','d3','e1']) x;
 create temp table r(name text, ok boolean); grant all on r to public;
 create temp table ids(k text, v uuid); grant all on ids to public;

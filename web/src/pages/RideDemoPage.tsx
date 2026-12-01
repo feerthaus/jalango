@@ -124,7 +124,7 @@ export function RideDemoPage() {
       const a = AIRPORTS.find((x) => x.code === airport)!;
       if (!place) return null;
       return toAirport
-        ? { ...me, dest: { lat: a.lat, lng: a.lng }, destName: a.name, stops: [] }
+        ? { pickup: { lat: place.lat, lng: place.lng }, pickupName: place.name, dest: { lat: a.lat, lng: a.lng }, destName: a.name, stops: [] }
         : { pickup: { lat: a.lat, lng: a.lng }, pickupName: a.name, dest: { lat: place.lat, lng: place.lng }, destName: place.name, stops: [] };
     }
     if (service === 'p2p') return place ? { ...me, dest: { lat: place.lat, lng: place.lng }, destName: place.name, stops: [] } : null;
@@ -694,7 +694,7 @@ export function HistoryList({ rows, categories }: { rows: HistoryRow[]; categori
               {r.fare_min != null && <span className="tabular-nums">RM {((Number(r.fare_min) + Number(r.fare_max ?? r.fare_min)) / 2).toFixed(2)}</span>}
             </p>
             <p className="text-xs text-ink-500">
-              {t(...SERVICE_LABEL[r.service_type])}
+              {t(...SERVICE_LABEL[r.service_type === 'p2p' && r.hours ? 'hourly' : r.service_type])}
               {c && ` · ${lang === 'en' ? c.name_en : c.name_ms}`} · {t(...(STATUS_LABEL[r.status] ?? [r.status, r.status]))}
               {at && ` · ${new Date(at).toLocaleDateString(lang === 'ms' ? 'ms-MY' : 'en-MY', { day: 'numeric', month: 'short' })}`}
               {r.rating ? ` · ${'★'.repeat(r.rating)}` : ''}
