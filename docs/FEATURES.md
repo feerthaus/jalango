@@ -318,6 +318,48 @@ Maklum balas pemilik: kad terlalu banyak sehingga jalan tidak kelihatan; amaran 
   - Pautan kad tempat: "Waktu buka & review di Google Maps".
 - **Kod:** `LiveShareBanner.tsx` (`compact`), `ItineraryChip.tsx` (`compact`), `AreaAlertBanner.tsx`, `useAreaAlertsNav.ts` (`NAV_MAX_RADIUS_M`), `areaAlertKinds.ts`, `routeProgress.ts` (`fastestIndex`), `RoutingContext.tsx`, `PlaceCard.tsx`.
 
+## Prototaip e-hailing untuk pelabur: JalanGo Ride (DEMO, Fasa 1) (1 Dis 2026)
+Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk penumpang biasa seperti Grab.
+- **Halaman `/demo/ride`** (berasingan daripada app utama, `noindex`, tiada pautan dari menu). Setiap skrin ditanda **DEMO**: "Prototaip untuk demonstrasi sahaja: tiada tempahan sebenar, tiada pemandu sebenar, tiada bayaran."
+- **Aliran:**
+  1. Titik ambil = lokasi GPS anda (atau contoh di KL jika tiada lokasi).
+  2. Cari destinasi (carian JalanGo sebenar).
+  3. Laluan dan masa sebenar (Mapbox, trafik semasa), dan **anggaran tambang demo** untuk Kereta (4) dan XL (6): asas RM3 + RM0.80/km + RM0.20/min, minimum RM6, XL ×1.4, julat ±7%. Ini bukan tarif sebenar (`utils/rideDemo.ts`).
+  4. **Tempah (demo)** → "Mencari pemandu…" → **Pemandu Demo** (nama, kereta dan plat "DEMO 1234", jelas fiksyen) bergerak di peta dari ~1.2 km ke titik ambil melalui laluan sebenar, dengan kiraan masa tiba.
+  5. "Pemandu sudah tiba" → **Mula perjalanan (demo)** → kereta bergerak ke destinasi.
+  6. **Anda telah tiba**: tambang demo, rating bintang (tidak disimpan), dan **Tempah lagi**.
+  - Masa dimainkan dengan laju (10–30 saat setiap bahagian) supaya sesuai untuk video pitch.
+- **Data dan privasi:** tiada apa-apa disimpan atau dihantar kepada sesiapa; tiada migrasi. Lokasi hanya digunakan dalam telefon dan untuk mengira laluan (seperti navigasi biasa). Halaman Privasi tidak berubah.
+- **Fasa 2 (1 Dis 2026): tempahan sebenar antara dua telefon, versi DEMO.**
+  - **Penumpang (`/demo/ride`), dua tab:**
+    - **Perjalanan:** dari A ke B, seperti Grab.
+    - **Pelancong:** pemandu dan kereta untuk 2–10 jam, dengan senarai sehingga 8 tempat lawatan. Kadar demo sejam: Kereta RM40, XL RM55.
+    - Bila log masuk, tempahan dihantar kepada **pemandu demo sebenar** di telefon lain. Status dan kedudukan pemandu dikemas kini setiap 3 saat, dengan anggaran masa tiba (garis lurus, 25 km/j).
+    - Jika tiada pemandu dalam 45 saat, atau tanpa log masuk: **pemandu simulasi** (Fasa 1).
+  - **Pemandu (`/demo/driver`, perlu log masuk):**
+    - Isi kenderaan, plat demo dan tempat duduk, kemudian **Online**.
+    - Nampak tempahan dalam 30 km (30 minit terakhir), dengan jarak dan tambang.
+    - **Terima** → **Saya sudah tiba** → **Mula perjalanan/lawatan** → **Selesai/Tamat lawatan**, atau **Lepaskan**.
+    - Pautan **Navigasi** membuka JalanGo pada titik ambil, destinasi atau setiap tempat lawatan.
+    - Kedudukan dihantar setiap 5 saat semasa online.
+  - **Pangkalan data:** migrasi `20261215000000_ride_demo.sql` (tambahan sahaja).
+    - Jadual `ride_demo_drivers` dan `ride_demo_trips` **tiada sebarang hak akses klien**; semua melalui fungsi `ride_demo_*` (security definer).
+    - Pemandu tidak pernah nampak ID akaun penumpang, dan penumpang tidak nampak ID akaun pemandu.
+    - Satu tempahan terbuka bagi setiap penumpang; maksimum 30 tempahan sehari.
+    - Tempahan terbuka tamat selepas 30 minit.
+    - Dua pemandu tidak boleh mengambil tempahan yang sama, dan status tidak boleh dilangkau.
+    - Tempahan lebih 30 hari dipadam.
+    - Tiada Realtime: polling sahaja.
+    - Ujian tempatan: `scripts/ride-demo/ride_demo_local_test.sql` (19/19). Ujian dua pelayar (penumpang dan pemandu) terhadap Supabase tempatan: aliran Perjalanan dan Pelancong lulus hujung ke hujung.
+  - **Privasi:** halaman Privasi (BM/EN) menerangkan data demo; tarikh 1 Dis 2026.
+  - **Belum ada:** bayaran, padanan automatik, sejarah perjalanan, notifikasi, rating yang disimpan. Operasi sebenar memerlukan syarikat dan lesen perantaraan APAD.
+- **Kod:**
+  - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
+  - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)
+  - `services/rideDemoService.ts`
+  - `utils/rideDemo.ts` (ujian `rideDemo.test.ts`)
+  - laluan dalam `App.tsx`
+
 ## Pilihan laluan: elak tol, elak lebuh raya, perbandingan (30 Nov 2026)
 Permintaan pemilik: ada pengguna mahu cepat, ada yang tidak mahu tol; ikut kebiasaan Waze dan Google Maps.
 - **Pilihan lalai = paling cepat:** senarai laluan disusun mengikut masa (terpantas di atas) dan yang terpantas dipilih. Selepas tersasar, logik elak pusingan U kekal.

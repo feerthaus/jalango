@@ -17,6 +17,8 @@ import { TermsPage } from '@/pages/legal/TermsPage';
 import { AdminPage } from '@/pages/AdminPage';
 import { HomePage } from '@/pages/HomePage';
 import { LiveViewPage } from '@/pages/LiveViewPage';
+import { RideDemoPage } from '@/pages/RideDemoPage';
+import { DriverDemoPage } from '@/pages/DriverDemoPage';
 import { useEffect } from 'react';
 import { pingActivity } from '@/lib/activity';
 
@@ -27,6 +29,9 @@ const router = createBrowserRouter([
   { path: '/terms', element: <TermsPage />, errorElement: <ErrorBoundary /> },
   { path: '/admin', element: <AdminPage />, errorElement: <ErrorBoundary /> },
   { path: '/live/:token', element: <LiveViewPage />, errorElement: <ErrorBoundary /> },
+  // Ride-hailing prototype for investors: demo only, nothing is booked or stored
+  { path: '/demo/ride', element: <RideDemoPage />, errorElement: <ErrorBoundary /> },
+  { path: '/demo/driver', element: <DriverDemoPage />, errorElement: <ErrorBoundary /> },
   { path: '/convoy/:code', element: <ConvoyInvite /> },
   {
     element: <AppLayout />,
