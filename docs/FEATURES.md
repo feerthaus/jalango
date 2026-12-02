@@ -839,3 +839,10 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
   - Dalam app lain (WhatsApp, Facebook, Threads, Instagram): Android dapat butang "Buka dalam Chrome"; iPhone dapat arahan buka dalam pelayar dan butang salin pautan.
   - Muncul sendiri selepas ~30 saat guna peta atau sejurus selepas sampai destinasi. Tak pernah semasa memandu atau bila sudah dipasang. "Nanti dulu" = tanya lagi selepas 3 hari; "Jangan tanya lagi" = berhenti terus.
   - Juga boleh dibuka dari kad di peta dan di halaman Profil.
+
+## SEO untuk pelancaran (2 Dis 2026)
+- **HTML statik bagi setiap halaman awam** dijana semasa build untuk `/home`, `/explore`, `/sewa`, `/business`, `/reports`, `/privacy` dan `/terms`. Setiap satu mempunyai tajuk, penerangan, `og:url` dan canonical sendiri, jadi Google dan pratonton WhatsApp/Facebook nampak halaman yang betul sebelum JavaScript berjalan. Teks diambil daripada satu jadual (`PAGE_TEXT` dalam `web/src/lib/sitePaths.ts`) yang juga digunakan oleh halaman itu sendiri.
+- **Data berstruktur (JSON-LD):** `WebSite` dan `Organization` (nama JalanGo, logo, URL) supaya Google kenal jenama.
+- **Tajuk `/`:** "JalanGo: navigasi untuk jalan Malaysia" (sebelum ini hanya "JalanGo").
+- **Sitemap:** ditambah `/business`, `/reports` dan semua penyenaraian live `/sewa/<id>` (dibaca semasa build dengan kunci awam; jika gagal, build tetap berjaya tanpa penyenaraian).
+- **Kelajuan:** halaman berpeta (layout app, demo ride, admin, paparan live, editor penyenaraian) dimuat bila dibuka sahaja. `/home`, `/privacy` dan `/terms` tidak lagi memuat turun pustaka peta (~1.9 MB); fail JavaScript utama turun daripada ~1.0 MB kepada ~0.35 MB.

@@ -27,6 +27,7 @@ import { useVoiceLang } from '@/hooks/useVoiceAlerts';
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { cn } from '@/lib/cn';
 import { useT, type Msg } from '@/lib/i18n';
+import { PAGE_TEXT } from '@/lib/sitePaths';
 import { LEGAL } from '@/lib/legal';
 import { SITE_URL } from '@/lib/site';
 
@@ -106,14 +107,7 @@ export function HomePage() {
   const [, setLang] = useVoiceLang();
   const [sharing, setSharing] = useState(false);
 
-  usePageMeta({
-    title: t('Navigasi, tempat menarik & bisnes tempatan Malaysia', 'Navigation, places & local businesses in Malaysia'),
-    description: t(
-      'JalanGo: navigasi percuma untuk jalan Malaysia dengan panduan suara BM dan laporan komuniti. Cari homestay, kereta sewa, makan dan tempat menarik, atau daftar bisnes anda.',
-      'JalanGo: free navigation for Malaysian roads with Malay voice guidance and community reports. Find homestays, rental cars, food and places to visit, or list your business.',
-    ),
-    canonicalPath: '/home',
-  });
+  usePageMeta({ title: t(PAGE_TEXT.home.title), description: t(PAGE_TEXT.home.description), canonicalPath: '/home' });
 
   return (
     <div className="min-h-dvh overflow-y-auto bg-ink-50 text-ink-900 dark:bg-ink-950 dark:text-ink-50">

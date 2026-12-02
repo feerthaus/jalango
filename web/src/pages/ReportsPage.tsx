@@ -14,10 +14,11 @@ import type { ReportType, TrafficReport } from '@/types';
 import { formatRelativeTime } from '@/utils/format';
 import { formatDistance, haversineMeters } from '@/utils/geo';
 import { useT } from '@/lib/i18n';
+import { PAGE_TEXT } from '@/lib/sitePaths';
 
 export function ReportsPage() {
   const [t, lang] = useT();
-  usePageMeta({ title: t('Laporan jalan', 'Road reports'), description: t('Laporan komuniti terkini: kemalangan, kesesakan, polis, banjir dan kerja jalan di Malaysia.', 'Latest community reports: accidents, jams, police, floods and roadworks in Malaysia.') });
+  usePageMeta({ title: t(PAGE_TEXT.reports.title), description: t(PAGE_TEXT.reports.description) });
   const { available, reports, loading, error, live, refresh, selectReport } = useReports();
   const { fix } = useLocation();
   const navigate = useNavigate();
