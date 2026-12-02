@@ -70,6 +70,10 @@ rideRouter.post('/quote', async (req, res) => {
   if (!user) throw new HttpError(401, 'unauthorized', 'Sign in to get a price');
   const q = quoteSchema.parse(req.body);
 
+  // JalanGo Ride pilot: refuse pickups outside the zones before routing (saves a Mapbox call)
+  const { data: allowed, error: zoneError } = await admin.rpc('ride_pickup_allowed', { p_lat: q.pickup.lat, p_lng: q.pickup.lng });
+  if (!zoneError && allowed === false) throw new HttpError(422, 'outside_zone', 'Pickup is outside the pilot area');
+
   const leg = quoteLeg(q);
   let route: Route | null = null;
   if (leg) {
@@ -98,6 +102,7 @@ rideRouter.post('/quote', async (req, res) => {
   });
   if (error) {
     if (error.hint === 'rate_limited') throw new HttpError(429, 'rate_limited', error.message);
+    if (error.hint === 'outside_zone') throw new HttpError(422, 'outside_zone', 'Pickup is outside the pilot area');
     console.error('[jalango] ride quote failed', error.code);
     throw new HttpError(502, 'quote_failed', 'Could not get a price. Please try again.');
   }

@@ -12,6 +12,7 @@ import { CountBadge } from './CountBadge';
 const QUEUES = [
   { key: 'operators', tab: 'operators', label: { ms: 'Operator', en: 'Operators' } },
   { key: 'listings', tab: 'listings', label: { ms: 'Listing', en: 'Listings' } },
+  { key: 'drivers', tab: 'ride', label: { ms: 'Pemandu', en: 'Drivers' } },
   { key: 'flags', tab: 'flags', label: { ms: 'Laporan', en: 'Reports' } },
   { key: 'photos', tab: 'photos', label: { ms: 'Gambar', en: 'Photos' } },
   { key: 'feedback', tab: 'feedback', label: { ms: 'Mesej', en: 'Messages' } },

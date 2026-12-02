@@ -5,6 +5,10 @@ import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox, OfferStepper } from '@/components/rideDemo/Negotiation';
 import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/RideDemoParts';
 import { RideSearchScreen } from '@/components/rideDemo/RideSearchScreen';
+import { PilotPickupNotice } from '@/components/rideDemo/PilotPickupNotice';
+import { fetchPilotInfo } from '@/services/ridePilotService';
+import { ApiError } from '@/services/apiClient';
+import { pickupAllowed, type PilotInfo } from '@/utils/pilotZones';
 import { reverseGeocode, searchNearbyCategory } from '@/services/geocodingService';
 import { landmarkDistance, nearestLandmark, streetLabel, type Landmark } from '@/utils/pickupLandmark';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
@@ -120,6 +124,8 @@ export function RideDemoPage() {
   const [remainingS, setRemainingS] = useState(0);
   const [stars, setStars] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // JalanGo Ride pilot (R1): where pickups are allowed
+  const [pilot, setPilot] = useState<PilotInfo | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   // Smart Negotiation: the server's quote, the passenger's opening offer, the live negotiation
   const [quote, setQuote] = useState<RideQuote | null>(null);
@@ -156,6 +162,12 @@ export function RideDemoPage() {
   };
 
   useEffect(() => request(), [request]);
+  useEffect(() => {
+    if (!supabase) return;
+    void fetchPilotInfo()
+      .then(setPilot)
+      .catch(() => setPilot(null));
+  }, []);
   useEffect(() => {
     if (!supabase) return;
     void fetchCategories()
@@ -246,6 +258,11 @@ export function RideDemoPage() {
     const service = o.service ?? svcState;
     const l = buildLeg(o);
     if (!l) return;
+    // pilot: pickups only inside the zones (the server checks this too)
+    if (!pickupAllowed(pilot, l.pickup)) {
+      setError(t(hintMessage('outside_zone')!));
+      return;
+    }
     setUserPickedCat(false);
     setShowMore(false);
     setShowOku(false);
@@ -272,7 +289,12 @@ export function RideDemoPage() {
           map.fit([[l.pickup.lng, l.pickup.lat], ...l.stops.map((s) => [s.lng, s.lat] as [number, number])]);
         }
         return;
-      } catch {
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'outside_zone') {
+          setPhase('plan');
+          setError(t(hintMessage('outside_zone')!));
+          return;
+        }
         setError(t('Tak dapat dapatkan harga daripada pelayan. Anda masih boleh cuba dengan pemandu simulasi.', 'Couldn’t get a price from the server. You can still try with a simulated driver.'));
       }
     }
@@ -578,6 +600,16 @@ export function RideDemoPage() {
                     </div>
                   )}
                 </div>
+              )}
+              {service !== 'airport' && (
+                <PilotPickupNotice
+                  pilot={pilot}
+                  pickup={pickupPlace ? { lat: pickupPlace.lat, lng: pickupPlace.lng } : here}
+                  onPick={(p) => {
+                    setPickupPlace({ name: lang === 'en' ? p.name_en : p.name_ms, lat: p.lat, lng: p.lng });
+                    setError(null);
+                  }}
+                />
               )}
               {!fix && !pickupPlace && <p className="text-[11px] text-amber-700 dark:text-amber-300">{t('Lokasi anda belum tersedia: titik contoh di Kuala Lumpur.', 'Your location isn’t available yet: sample point in Kuala Lumpur.')}</p>}
 

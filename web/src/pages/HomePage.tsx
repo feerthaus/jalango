@@ -265,6 +265,9 @@ export function HomePage() {
             <Link to="/demo/ride" className="inline-flex items-center gap-2 rounded-2xl bg-jade-500 px-5 py-3 font-bold text-ink-950 hover:bg-jade-400">
               <Car className="size-5" /> {t('Cuba demo JalanGo Ride', 'Try the JalanGo Ride demo')}
             </Link>
+            <Link to="/pemandu" className="inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 font-bold ring-1 ring-ink-200 hover:bg-ink-100 dark:bg-ink-900 dark:ring-ink-800">
+              {t('Daftar pemandu rintis', 'Apply as a pilot driver')}
+            </Link>
             <p className="text-xs text-ink-500">{t('Perkhidmatan sebenar hanya akan dilancarkan selepas mendapat kelulusan yang diperlukan.', 'The real service will only launch once the required approvals are in place.')}</p>
           </div>
         </Section>

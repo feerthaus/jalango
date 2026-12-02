@@ -22,14 +22,34 @@ function requireAdminClient() {
 export const accountRouter = Router();
 
 /**
+ * JalanGo Ride pilot: remove the files of the caller's driver application
+ * (driver/<application id>/…) from the private bucket. The rows go with the
+ * account (cascade); files in Storage don't, so they are removed here first.
+ */
+export async function removeDriverDocs(admin: NonNullable<typeof supabaseAdmin>, userId: string): Promise<number> {
+  const { data: app } = await admin.from('ride_driver_applications').select('id').eq('user_id', userId).maybeSingle();
+  if (!app) return 0;
+  const folder = `driver/${app.id as string}`;
+  const { data: files } = await admin.storage.from('driver-docs').list(folder, { limit: 100 });
+  const paths = (files ?? []).map((f) => `${folder}/${f.name}`);
+  if (paths.length) {
+    const { error } = await admin.storage.from('driver-docs').remove(paths);
+    if (error) console.error('[jalango] driver docs cleanup failed', error.message);
+  }
+  return paths.length;
+}
+
+/**
  * Permanently delete the caller's account. Deleting the auth user cascades
  * to public.users and every row that references it (reports, votes, trips,
- * shortcuts, places, flags…). Feedback is kept but unlinked.
+ * shortcuts, places, flags…). Feedback is kept but unlinked. Driver
+ * application files are removed from Storage first.
  */
 accountRouter.post('/delete', async (req, res) => {
   const admin = requireAdminClient();
   const user = await userFromRequest(req);
   if (!user) throw new HttpError(401, 'unauthorized', 'Please sign in again to delete your account');
+  await removeDriverDocs(admin, user.id).catch((e: Error) => console.error('[jalango] driver docs cleanup failed', e.message));
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) {
     console.error('[jalango] account delete failed', error.message);
