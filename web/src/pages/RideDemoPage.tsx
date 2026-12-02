@@ -1,5 +1,5 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { CalendarClock, CarFront, CheckCircle2, Clock, History, Loader2, Luggage, Navigation, Plane, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
+import { Accessibility, ArrowLeft, CalendarClock, CarFront, CheckCircle2, ChevronDown, Clock, History, Loader2, Luggage, Minus, Navigation, Plane, Plus, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox, OfferStepper } from '@/components/rideDemo/Negotiation';
@@ -32,10 +32,12 @@ import {
   type TripV2,
 } from '@/services/rideDemoService';
 import { fetchRoutes } from '@/services/routingService';
+import type { Place } from '@/types';
 import type { Coordinates, Route } from '@/types';
 import { formatDuration } from '@/utils/format';
 import { formatDistance, haversineMeters } from '@/utils/geo';
 import { clampOffer, hintMessage } from '@/utils/negotiation';
+import { airportAt, fitsParty, groupCategories, recentDestinations, recommendCategory } from '@/utils/ridePlanner';
 import { AIRPORTS, buildTrack, categoryQuote, cleanFlightNo, nearbyStart, playbackMs, pointAt, type ServiceType, type Track, type VehicleCategory } from '@/utils/rideDemo';
 
 type Phase = 'plan' | 'quote' | 'waiting' | 'approach' | 'arrived' | 'trip' | 'done' | 'cancelled';
@@ -56,9 +58,17 @@ const FALLBACK_CATEGORIES: VehicleCategory[] = [
 const SERVICES: { id: ServiceType; ms: string; en: string; Icon: typeof Plane }[] = [
   { id: 'airport', ms: 'Airport', en: 'Airport', Icon: Plane },
   { id: 'p2p', ms: 'Terus', en: 'Point-to-point', Icon: Navigation },
-  { id: 'hourly', ms: 'Ikut jam', en: 'Hourly', Icon: Clock },
+  { id: 'hourly', ms: 'Sewa ikut jam', en: 'Hourly hire', Icon: Clock },
   { id: 'multi', ms: 'Banyak hentian', en: 'Multi-stop', Icon: RouteIcon },
 ];
+
+/** Overrides for building a leg before React state has caught up (e.g. "Ke mana?" picks). */
+interface Plan {
+  service?: ServiceType;
+  place?: TourStop | null;
+  airport?: string;
+  toAirport?: boolean;
+}
 
 interface Leg {
   pickup: Coordinates;
@@ -85,7 +95,7 @@ export function RideDemoPage() {
   const frame = useRef<number | null>(null);
 
   const [categories, setCategories] = useState<VehicleCategory[]>([]);
-  const [service, setService] = useState<ServiceType>('airport');
+  const [service, setService] = useState<ServiceType>('p2p');
   const [category, setCategory] = useState('sedan');
   const [phase, setPhase] = useState<Phase>('plan');
   const [mode, setMode] = useState<Mode>('real');
@@ -115,7 +125,21 @@ export function RideDemoPage() {
   const [offerAmt, setOfferAmt] = useState(0);
   const [neg, setNeg] = useState<Negotiation | null>(null);
   const [busy, setBusy] = useState(false);
+  // "Ke mana?": editable pickup, recent places, party size, vehicle choice, time
+  const [pickupPlace, setPickupPlace] = useState<TourStop | null>(null);
+  const [editPickup, setEditPickup] = useState(false);
+  const [recents, setRecents] = useState<string[]>([]);
+  const [prefill, setPrefill] = useState('');
+  const [quick, setQuick] = useState(false);
+  const [pax, setPax] = useState(1);
+  const [userPickedCat, setUserPickedCat] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [showOku, setShowOku] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
 
+  const svcState = service;
+  const placeState = place;
+  const toAirportState = toAirport;
   const canBookReal = Boolean(user && supabase);
   const cats = categories.length ? categories : FALLBACK_CATEGORIES;
   const cat = cats.find((c) => c.code === category) ?? cats[0];
@@ -133,25 +157,43 @@ export function RideDemoPage() {
       .catch(() => undefined);
   }, []);
   useEffect(() => () => void (frame.current && cancelAnimationFrame(frame.current)), []);
+  // recent destinations: the passenger's own booking history (names only)
+  useEffect(() => {
+    if (!canBookReal || phase !== 'plan') return;
+    void myHistory()
+      .then((rows) => setRecents(recentDestinations(rows)))
+      .catch(() => undefined);
+  }, [canBookReal, phase]);
+
+  // a suggestion that follows the party size, until the passenger picks a vehicle themselves
+  useEffect(() => {
+    if (phase !== 'quote' || userPickedCat) return;
+    const r = recommendCategory(groupCategories(categories.length ? categories : FALLBACK_CATEGORIES).primary, pax, service === 'airport' ? luggage : 0);
+    if (r) setCategory(r.code);
+  }, [phase, pax, luggage, service, categories, userPickedCat]);
 
   // While planning: show where we are and the chosen places
   useEffect(() => {
     if (phase !== 'plan') return;
-    map.setPickup(here);
+    const from = pickupPlace ?? here;
+    map.setPickup(from);
     const pts = service === 'hourly' || service === 'multi' ? stops : place ? [place] : [];
     map.setPins(
       pts.map((s) => ({ lat: s.lat, lng: s.lng })),
       service === 'hourly' || service === 'multi',
     );
-    if (pts.length) map.fit([[here.lng, here.lat], ...pts.map((s) => [s.lng, s.lat] as [number, number])]);
-    else map.centerOn(here);
-  }, [phase, service, place, stops, here.lat, here.lng, map]);
+    if (pts.length) map.fit([[from.lng, from.lat], ...pts.map((s) => [s.lng, s.lat] as [number, number])]);
+    else map.centerOn(from);
+  }, [phase, service, place, stops, here.lat, here.lng, pickupPlace, map]);
 
   /** Turn the inputs into pickup / destination / stops for the chosen service. */
-  const buildLeg = (): Leg | null => {
-    const me = { pickup: here, pickupName: t('Lokasi anda', 'Your location') };
+  const buildLeg = (o: Plan = {}): Leg | null => {
+    const service = o.service ?? svcState;
+    const place = o.place !== undefined ? o.place : placeState;
+    const me = pickupPlace ? { pickup: { lat: pickupPlace.lat, lng: pickupPlace.lng }, pickupName: pickupPlace.name } : { pickup: here, pickupName: t('Lokasi anda', 'Your location') };
     if (service === 'airport') {
-      const a = AIRPORTS.find((x) => x.code === airport)!;
+      const a = AIRPORTS.find((x) => x.code === (o.airport ?? airport))!;
+      const toAirport = o.toAirport ?? toAirportState;
       if (!place) return null;
       return toAirport
         ? { pickup: { lat: place.lat, lng: place.lng }, pickupName: place.name, dest: { lat: a.lat, lng: a.lng }, destName: a.name, stops: [] }
@@ -166,9 +208,13 @@ export function RideDemoPage() {
     return { ...me, dest: null, destName: null, stops };
   };
 
-  const getQuote = async () => {
-    const l = buildLeg();
+  const getQuote = async (o: Plan = {}) => {
+    const service = o.service ?? svcState;
+    const l = buildLeg(o);
     if (!l) return;
+    setUserPickedCat(false);
+    setShowMore(false);
+    setShowOku(false);
     setError(null);
     setLeg(l);
     setRoute(null);
@@ -215,6 +261,11 @@ export function RideDemoPage() {
   };
 
   const quoteFor = (c: VehicleCategory) => categoryQuote(c, service, { distanceMeters: route?.distanceMeters, durationSeconds: route?.durationSeconds, hours });
+  // vehicle choices: everyday first, Premium under "more", wheelchair-friendly behind the accessibility option
+  const groups = groupCategories(cats);
+  const bags = service === 'airport' ? luggage : 0;
+  const recommended = recommendCategory(groups.primary, pax, bags);
+  const shownCats = [...groups.primary, ...(showMore ? groups.more : []), ...(showOku ? groups.accessible : [])];
   /** the server's recommended fare and bounds for a category, when there is a quote */
   const priceFor = (code: string) => quote?.prices.find((p) => p.code === code) ?? null;
   const chosenPrice = priceFor(category);
@@ -351,7 +402,30 @@ export function RideDemoPage() {
     if (mode === 'real' && tripId) void rateTrip(tripId, n).catch(() => undefined);
   };
 
-  const reset = () => {
+  /** "Ke mana?": one destination; airports are spotted and switch to an airport transfer. */
+  const quickPick = (p: Place) => {
+    const dest = { name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng };
+    const origin = pickupPlace ?? { name: t('Lokasi anda', 'Your location'), lat: here.lat, lng: here.lng };
+    const toAir = airportAt(dest);
+    const fromAir = toAir ? null : airportAt(origin);
+    setQuick(true);
+    setPrefill('');
+    if (toAir || fromAir) {
+      // the terminal's own (routable) point is used, not the search result's
+      const o: Plan = { service: 'airport', airport: (toAir ?? fromAir)!.code, toAirport: Boolean(toAir), place: toAir ? origin : dest };
+      setService('airport');
+      setAirport(o.airport!);
+      setToAirport(o.toAirport!);
+      setPlace(o.place!);
+      void getQuote(o);
+    } else {
+      setService('p2p');
+      setPlace(dest);
+      void getQuote({ service: 'p2p', place: dest });
+    }
+  };
+
+  const reset = (fresh = false) => {
     if (frame.current) cancelAnimationFrame(frame.current);
     if (mode === 'real' && tripId && ['waiting', 'approach', 'arrived'].includes(phase)) void cancelTrip(tripId).catch(() => undefined);
     map.showCar(null);
@@ -367,9 +441,19 @@ export function RideDemoPage() {
     setError(null);
     setMode('real');
     setPhase('plan');
+    if (fresh || quick) {
+      setService('p2p');
+      setPlace(null);
+      setStops([]);
+      setWhen('');
+      setShowSchedule(false);
+      setPax(1);
+      setQuick(false);
+    }
   };
 
   const pickService = (s: ServiceType) => {
+    setQuick(false);
     setService(s);
     setPlace(null);
     setStops([]);
@@ -411,14 +495,79 @@ export function RideDemoPage() {
         <div className="glass mx-auto max-h-[64dvh] max-w-md space-y-3 overflow-y-auto rounded-3xl p-4 shadow-float">
           {phase === 'plan' && (
             <>
-              <div role="tablist" aria-label={t('Jenis servis', 'Service')} className="grid grid-cols-4 gap-1 rounded-xl bg-ink-100 p-1 dark:bg-ink-900">
-                {SERVICES.map(({ id, ms, en, Icon }) => (
-                  <button key={id} type="button" role="tab" aria-selected={service === id} onClick={() => pickService(id)} className={cn('flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-[11px] font-semibold', service === id ? 'bg-white shadow-sm dark:bg-ink-700' : 'text-ink-500')}>
-                    <Icon className="size-4" /> {t(ms, en)}
+              {service !== 'p2p' && (
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => pickService('p2p')} aria-label={t('Kembali ke Ke mana?', 'Back to Where to?')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
+                    <ArrowLeft className="size-4" />
                   </button>
-                ))}
-              </div>
-              {!fix && <p className="text-[11px] text-amber-700 dark:text-amber-300">{t('Lokasi anda belum tersedia: titik contoh di Kuala Lumpur.', 'Your location isn’t available yet: sample point in Kuala Lumpur.')}</p>}
+                  <p className="font-black">{t(SERVICES.find((x) => x.id === service)!.ms, SERVICES.find((x) => x.id === service)!.en)}</p>
+                </div>
+              )}
+              {service !== 'airport' && (
+                <div className="rounded-2xl bg-ink-500/5 px-3 py-2 text-sm ring-1 ring-ink-900/5 dark:ring-white/5">
+                  {editPickup ? (
+                    <div className="space-y-1.5">
+                      <PlaceSearchBox
+                        placeholder={t('Titik ambil', 'Pickup point')}
+                        onPick={(p) => {
+                          setPickupPlace({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng });
+                          setEditPickup(false);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPickupPlace(null);
+                          setEditPickup(false);
+                        }}
+                        className="text-xs font-semibold text-jade-700 dark:text-jade-300"
+                      >
+                        {t('Guna lokasi saya', 'Use my location')}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className="size-2.5 shrink-0 rounded-full bg-jade-500" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11px] text-ink-500">{t('Ambil di', 'Pick up at')}</span>
+                        <span className="block truncate font-semibold">{pickupPlace?.name ?? t('Lokasi anda', 'Your location')}</span>
+                      </span>
+                      <button type="button" onClick={() => setEditPickup(true)} className="text-xs font-semibold text-jade-700 dark:text-jade-300">
+                        {t('Tukar', 'Change')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!fix && !pickupPlace && <p className="text-[11px] text-amber-700 dark:text-amber-300">{t('Lokasi anda belum tersedia: titik contoh di Kuala Lumpur.', 'Your location isn’t available yet: sample point in Kuala Lumpur.')}</p>}
+
+              {service === 'p2p' && (
+                <>
+                  <PlaceSearchBox key={prefill} initialQuery={prefill} large placeholder={t('Ke mana?', 'Where to?')} onPick={quickPick} />
+                  {recents.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-semibold text-ink-500">{t('Terkini', 'Recent')}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {recents.map((n) => (
+                          <button key={n} type="button" onClick={() => setPrefill(n)} className="flex max-w-full items-center gap-1 rounded-full bg-ink-500/10 px-2.5 py-1 text-xs font-semibold">
+                            <History className="size-3 shrink-0" /> <span className="truncate">{n}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold text-ink-500">{t('Servis lain', 'Other services')}</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {SERVICES.filter((x) => x.id !== 'p2p').map(({ id, ms, en, Icon }) => (
+                        <button key={id} type="button" onClick={() => pickService(id)} className="flex flex-col items-center gap-1 rounded-xl bg-ink-500/10 px-1 py-2 text-[11px] font-semibold">
+                          <Icon className="size-4" /> {t(ms, en)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
 
               {service === 'airport' && (
                 <div className="space-y-2">
@@ -442,29 +591,8 @@ export function RideDemoPage() {
                   ) : (
                     <PlaceSearchBox placeholder={toAirport ? t('Hotel / tempat ambil', 'Hotel / pickup place') : t('Hotel / destinasi', 'Hotel / destination')} onPick={(p) => setPlace({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng })} />
                   )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="text-xs">
-                      <span className="flex items-center gap-1">
-                        <Plane className="size-3" /> {t('No. penerbangan', 'Flight no.')}
-                      </span>
-                      <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123', 'e.g. MH123')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
-                    </label>
-                    <label className="text-xs">
-                      <span className="flex items-center gap-1">
-                        <Luggage className="size-3" /> {t('Beg', 'Bags')}
-                      </span>
-                      <input type="number" min={0} max={20} value={luggage} onChange={(e) => setLuggage(Math.max(0, Math.min(20, Number(e.target.value) || 0)))} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
-                    </label>
-                  </div>
                 </div>
               )}
-
-              {service === 'p2p' &&
-                (place ? (
-                  <ChosenPlace label={t('Ke', 'To')} name={place.name} onClear={() => setPlace(null)} />
-                ) : (
-                  <PlaceSearchBox placeholder={t('Cari destinasi', 'Search for a destination')} onPick={(p) => setPlace({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng })} />
-                ))}
 
               {(service === 'hourly' || service === 'multi') && (
                 <div className="space-y-2">
@@ -495,21 +623,11 @@ export function RideDemoPage() {
                 </div>
               )}
 
-              <label className="flex items-center gap-2 text-sm font-semibold">
-                <CalendarClock className="size-4" /> {t('Bila?', 'When?')}
-                <input
-                  type="datetime-local"
-                  value={when}
-                  onChange={(e) => setWhen(e.target.value)}
-                  aria-label={t('Masa ambil (kosong = sekarang)', 'Pickup time (empty = now)')}
-                  className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 text-xs ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
-                />
-              </label>
-              <p className="-mt-2 text-[11px] text-ink-500">{when ? t('Tempahan dijadualkan: pemandu ditawarkan 30 minit sebelum masa ambil.', 'Scheduled: drivers get the offer 30 minutes before pickup.') : t('Kosong = ambil sekarang.', 'Empty = pick up now.')}</p>
-
-              <button type="button" disabled={!ready} onClick={() => void getQuote()} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
-                {t('Lihat kenderaan & harga', 'See vehicles & prices')}
-              </button>
+              {service !== 'p2p' && (
+                <button type="button" disabled={!ready} onClick={() => void getQuote()} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
+                  {t('Lihat kenderaan & harga', 'See vehicles & prices')}
+                </button>
+              )}
               {!canBookReal && <SignInNote />}
               {error && <p className="text-sm text-red-600">{error}</p>}
             </>
@@ -527,7 +645,7 @@ export function RideDemoPage() {
                     {leg.pickupName} → {service === 'hourly' ? t(`${hours} jam · ${leg.stops.length} hentian`, `${hours} h · ${leg.stops.length} stops`) : leg.destName}
                   </p>
                 </div>
-                <button type="button" onClick={reset} aria-label={t('Ubah', 'Change')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
+                <button type="button" onClick={() => reset()} aria-label={t('Ubah', 'Change')} className="grid size-8 place-items-center rounded-full hover:bg-ink-500/10">
                   <X className="size-4" />
                 </button>
               </div>
@@ -543,10 +661,25 @@ export function RideDemoPage() {
                       {formatDistance(route.distanceMeters)} · {formatDuration(route.durationSeconds)} {t('(laluan sebenar, trafik semasa)', '(real route, current traffic)')}
                     </p>
                   )}
+                  {service === 'airport' && (
+                    <div className="space-y-2 rounded-2xl bg-sky-500/10 p-3">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold">
+                        <Plane className="size-3.5" /> {t('Perjalanan lapangan terbang', 'Airport transfer')}
+                      </p>
+                      <label className="flex items-center gap-2 text-xs">
+                        <span className="w-28 shrink-0">{t('No. penerbangan', 'Flight no.')}</span>
+                        <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123 (pilihan)', 'e.g. MH123 (optional)')} className="min-w-0 flex-1 rounded-xl bg-ink-50 px-3 py-1.5 text-sm uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
+                      </label>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <Counter label={t('Penumpang', 'Passengers')} icon={<Users className="size-4" />} value={pax} min={1} max={14} onChange={setPax} />
+                    {service === 'airport' && <Counter label={t('Beg', 'Bags')} icon={<Luggage className="size-4" />} value={luggage} min={0} max={20} onChange={setLuggage} />}
+                  </div>
                   <ul role="radiogroup" aria-label={t('Kategori kenderaan', 'Vehicle category')} className="space-y-2">
-                    {cats.map((c) => {
+                    {shownCats.map((c) => {
                       const q = quoteFor(c);
-                      const tooSmall = service === 'airport' && luggage > c.luggage;
+                      const tooSmall = !fitsParty(c, pax, bags);
                       return (
                         <li key={c.code}>
                           <button
@@ -556,13 +689,17 @@ export function RideDemoPage() {
                             disabled={tooSmall}
                             onClick={() => {
                               setCategory(c.code);
+                              setUserPickedCat(true);
                               setOwnOffer(false);
                             }}
                             className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left ring-2 disabled:opacity-40', category === c.code ? 'bg-jade-500/10 ring-jade-500' : 'ring-ink-200 dark:ring-ink-700')}
                           >
                             <CarFront className="size-6 shrink-0" />
                             <span className="min-w-0 flex-1">
-                              <span className="block text-sm font-bold">{catName(c)}</span>
+                              <span className="flex items-center gap-1.5 text-sm font-bold">
+                                {catName(c)}
+                                {recommended?.code === c.code && <span className="rounded-full bg-jade-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-jade-800 dark:text-jade-200">{t('Disyorkan', 'Suggested')}</span>}
+                              </span>
                               <span className="flex items-center gap-2 text-[11px] text-ink-500">
                                 <Users className="size-3" /> {c.seats} <Luggage className="size-3" /> {c.luggage}
                                 {c.features.includes('wheelchair') && ` · ${t('kerusi roda', 'wheelchair')}`}
@@ -575,6 +712,31 @@ export function RideDemoPage() {
                       );
                     })}
                   </ul>
+                  <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                    {groups.more.length > 0 && (
+                      <button type="button" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)} className="flex items-center gap-1 rounded-full bg-ink-500/10 px-3 py-1.5">
+                        <ChevronDown className={cn('size-3.5 transition-transform', showMore && 'rotate-180')} /> {showMore ? t('Kurangkan', 'Fewer') : t(`Lagi kenderaan (${groups.more.length})`, `More vehicles (${groups.more.length})`)}
+                      </button>
+                    )}
+                    {groups.accessible.length > 0 && (
+                      <button
+                        type="button"
+                        aria-pressed={showOku}
+                        onClick={() => {
+                          const on = !showOku;
+                          setShowOku(on);
+                          if (on) {
+                            setCategory(groups.accessible[0].code);
+                            setUserPickedCat(true);
+                            setOwnOffer(false);
+                          }
+                        }}
+                        className={cn('flex items-center gap-1 rounded-full px-3 py-1.5', showOku ? 'bg-jade-500/20' : 'bg-ink-500/10')}
+                      >
+                        <Accessibility className="size-3.5" /> {t('Perlukan kenderaan mesra OKU', 'Need a wheelchair-friendly vehicle')}
+                      </button>
+                    )}
+                  </div>
                   {quote && offerBounds && chosenPrice && (
                     <div className="space-y-2 rounded-2xl bg-ink-500/5 p-3">
                       <div role="radiogroup" aria-label={t('Harga anda', 'Your price')} className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 text-xs font-semibold dark:bg-ink-900">
@@ -614,7 +776,37 @@ export function RideDemoPage() {
                       ? t('Harga cadangan JalanGo dikira di pelayan daripada laluan sebenar. DEMO · Beta komuniti: tiada bayaran sebenar.', 'JalanGo’s recommended fare is worked out on the server from the real route. DEMO · Community beta: no real payment.')
                       : t('Harga demo daripada kadar kategori (dikira semula di pelayan), bukan tarif sebenar.', 'Demo prices from the category rates (recomputed on the server), not a real tariff.')}
                   </p>
-                  <button type="button" onClick={() => void book()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
+                  <div className="space-y-1">
+                    {showSchedule || when ? (
+                      <div className="flex items-center gap-2 text-sm">
+                        <CalendarClock className="size-4 shrink-0" />
+                        <input
+                          type="datetime-local"
+                          value={when}
+                          onChange={(e) => setWhen(e.target.value)}
+                          aria-label={t('Masa ambil', 'Pickup time')}
+                          className="min-w-0 flex-1 rounded-xl bg-ink-50 px-2 py-1.5 text-xs ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWhen('');
+                            setShowSchedule(false);
+                          }}
+                          className="text-xs font-semibold text-jade-700 dark:text-jade-300"
+                        >
+                          {t('Sekarang', 'Now')}
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setShowSchedule(true)} className="flex items-center gap-1.5 text-sm font-semibold">
+                        <Clock className="size-4" /> {t('Sekarang', 'Now')} <ChevronDown className="size-3.5" /> <span className="text-[11px] font-normal text-ink-500">{t('Jadualkan untuk kemudian', 'Schedule for later')}</span>
+                      </button>
+                    )}
+                    {when && <p className="text-[11px] text-ink-500">{t('Tempahan dijadualkan: pemandu ditawarkan 30 minit sebelum masa ambil.', 'Scheduled: drivers get the offer 30 minutes before pickup.')}</p>}
+                  </div>
+                  {!fitsParty(cat, pax, bags) && <p className="text-xs text-amber-700 dark:text-amber-300">{t('Kenderaan ini terlalu kecil untuk penumpang atau beg anda. Pilih yang lebih besar.', 'This vehicle is too small for your passengers or bags. Pick a bigger one.')}</p>}
+                  <button type="button" disabled={!fitsParty(cat, pax, bags)} onClick={() => void book()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
                     <CarFront className="size-5" /> {canBookReal && quote ? (when ? t('Jadualkan (demo)', 'Schedule (demo)') : t('Tempah (demo)', 'Book (demo)')) : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
                   </button>
                 </>
@@ -663,7 +855,7 @@ export function RideDemoPage() {
                   {t('Tiada pemandu? Guna pemandu simulasi', 'No driver? Use a simulated driver')}
                 </button>
               )}
-              <button type="button" onClick={reset} className="text-sm font-semibold text-red-600">
+              <button type="button" onClick={() => reset()} className="text-sm font-semibold text-red-600">
                 {t('Batal', 'Cancel')}
               </button>
             </div>
@@ -714,7 +906,7 @@ export function RideDemoPage() {
                 </button>
               )}
               {phase !== 'trip' && (
-                <button type="button" onClick={reset} className="w-full text-sm font-semibold text-red-600">
+                <button type="button" onClick={() => reset()} className="w-full text-sm font-semibold text-red-600">
                   {t('Batal tempahan', 'Cancel booking')}
                 </button>
               )}
@@ -743,7 +935,7 @@ export function RideDemoPage() {
                 ))}
               </div>
               {mode === 'real' && stars > 0 && <p className="text-[11px] text-jade-700 dark:text-jade-300">{t('Penilaian disimpan.', 'Rating saved.')}</p>}
-              <button type="button" onClick={reset} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
+              <button type="button" onClick={() => reset(true)} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
                 {t('Tempah lagi', 'Book again')}
               </button>
             </div>
@@ -752,7 +944,7 @@ export function RideDemoPage() {
           {phase === 'cancelled' && (
             <div className="space-y-3 text-center">
               <p className="font-bold">{t('Tempahan dibatalkan atau tamat tempoh.', 'The booking was cancelled or expired.')}</p>
-              <button type="button" onClick={reset} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
+              <button type="button" onClick={() => reset(true)} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
                 {t('Tempah lagi', 'Book again')}
               </button>
             </div>
@@ -867,6 +1059,27 @@ function HistorySheet({ onClose, categories }: { onClose: () => void; categories
         </div>
         {rows === null ? <Loader2 className="mx-auto size-6 animate-spin" /> : <HistoryList rows={rows} categories={categories} />}
       </div>
+    </div>
+  );
+}
+
+/** − value + for small counts (passengers, bags). */
+function Counter({ label, icon, value, min, max, onChange }: { label: string; icon: React.ReactNode; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const [t] = useT();
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="flex items-center gap-1 font-semibold">
+        {icon} {label}
+      </span>
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label={t(`Kurangkan ${label}`, `Fewer ${label}`)} className="grid size-7 place-items-center rounded-full bg-ink-500/10 disabled:opacity-30">
+        <Minus className="size-3.5" />
+      </button>
+      <span className="w-5 text-center font-black tabular-nums" aria-live="polite">
+        {value}
+      </span>
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={t(`Tambah ${label}`, `More ${label}`)} className="grid size-7 place-items-center rounded-full bg-ink-500/10 disabled:opacity-30">
+        <Plus className="size-3.5" />
+      </button>
     </div>
   );
 }

@@ -376,6 +376,16 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
   - Ujian tempatan: `scripts/ride-demo/smart_negotiation_local_test.sql` (41/41), ujian lama 30/30 dan 19/19. Ujian dua pelayar dengan server sebenar (Mapbox diganti): cadangan RM63.50 → P RM53.50 → D RM59.50 → P RM56.50 → diterima, komisen RM5.09; penolakan menghantar tempahan ke pemandu lain.
   - **Privasi:** halaman Privasi (BM/EN) dikemas kini; tarikh 2 Dis 2026.
   - **Kod:** `server/src/routes/ride.ts`, `web/src/components/rideDemo/Negotiation.tsx`, `web/src/utils/negotiation.ts` (dengan ujian).
+- **Penumpang: "Ke mana?" dahulu (2 Dis 2026, tiada perubahan pangkalan data atau server):**
+  - Skrin utama `/demo/ride` seperti e-hailing: titik ambil (lokasi anda, boleh ditukar) dan satu kotak besar **"Ke mana?"**. Pilih destinasi, terus nampak kenderaan dan harga.
+  - **Terkini:** destinasi daripada sejarah tempahan anda sendiri (nama sahaja); sentuh untuk mengisi carian.
+  - **Servis lain** sebagai cip: Airport, Sewa ikut jam, Banyak hentian (borang khas dengan butang ← kembali).
+  - **Airport dikesan sendiri** bila destinasi atau titik ambil ialah lapangan terbang (dalam 2 km dan bernama seperti lapangan terbang, atau dalam 500 m). Titik terminal yang boleh dilalui kereta digunakan. Medan no. penerbangan dan beg hanya muncul untuk perjalanan lapangan terbang.
+  - **Masa:** "Sekarang" secara lalai; "Jadualkan untuk kemudian" di skrin harga.
+  - **Kenderaan:** Sedan, MPV dan Van dahulu; Premium di bawah "Lagi kenderaan"; Mesra OKU melalui "Perlukan kenderaan mesra OKU". Dikumpul ikut ciri kategori (data), bukan kod.
+  - **Cadangan:** kenderaan terkecil yang muat untuk bilangan penumpang dan beg (tanda "Disyorkan"); pilihan pengguna sendiri dikekalkan. Bilangan penumpang tidak disimpan.
+  - Rundingan harga, PIN, tempahan berjadual dan semua servis Tourist Mobility tidak berubah. Halaman pemandu tidak berubah.
+  - Kod: `web/src/utils/ridePlanner.ts` (dengan ujian). Ujian dua pelayar: 24 semakan aliran penumpang lulus.
 - **Kod:**
   - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
   - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)
