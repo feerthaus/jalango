@@ -2,6 +2,7 @@ import { Loader2, MapPin, Phone, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { LogoMark } from '@/components/brand/LogoMark';
 import { usePlaceSearch } from '@/hooks/usePlaceSearch';
+import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import type { Place } from '@/types';
 
@@ -24,15 +25,29 @@ export function DemoHeader({ title, right }: { title: string; right?: ReactNode 
 }
 
 /** A small place search: type, pick a result. */
-export function PlaceSearchBox({ placeholder, onPick, limit = 5 }: { placeholder: string; onPick: (p: Place) => void; limit?: number }) {
-  const [q, setQ] = useState('');
+export function PlaceSearchBox({
+  placeholder,
+  onPick,
+  limit = 5,
+  initialQuery = '',
+  large = false,
+}: {
+  placeholder: string;
+  onPick: (p: Place) => void;
+  limit?: number;
+  /** text to search for straight away (e.g. a recent place tapped) */
+  initialQuery?: string;
+  /** the main "Ke mana?" box */
+  large?: boolean;
+}) {
+  const [q, setQ] = useState(initialQuery);
   const search = usePlaceSearch(q);
   const shown = q.trim().length >= 2 ? search.results.slice(0, limit) : [];
   return (
     <div className="space-y-1.5">
-      <label className="flex items-center gap-2 rounded-2xl bg-ink-50 px-3 py-2.5 ring-1 ring-ink-900/10 dark:bg-ink-800/60 dark:ring-white/10">
-        <Search className="size-4 text-ink-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+      <label className={cn('flex items-center gap-2 rounded-2xl bg-ink-50 px-3 ring-1 ring-ink-900/10 dark:bg-ink-800/60 dark:ring-white/10', large ? 'py-3.5' : 'py-2.5')}>
+        <Search className={cn('text-ink-400', large ? 'size-5' : 'size-4')} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={cn('min-w-0 flex-1 bg-transparent outline-none', large ? 'text-base font-semibold' : 'text-sm')} />
         {search.loading && <Loader2 className="size-4 animate-spin text-ink-400" />}
       </label>
       {shown.length > 0 && (
