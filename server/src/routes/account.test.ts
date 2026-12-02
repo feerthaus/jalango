@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedbackSchema, tokenHash } from './account.js';
+import { feedbackSchema, removeDriverDocs, tokenHash } from './account.js';
 
 describe('feedbackSchema', () => {
   it('accepts valid feedback and trims', () => {
@@ -21,5 +21,34 @@ describe('reply code', () => {
     expect(feedbackSchema.safeParse({ category: 'idea', message: 'Add arrows', replyToken: "x' or 1=1 --xxxxxxxxxxxx" }).success).toBe(false);
     expect(tokenHash(code)).toMatch(/^[0-9a-f]{64}$/);
     expect(tokenHash(code)).not.toContain(code);
+  });
+});
+
+describe('removeDriverDocs (account deletion)', () => {
+  const fake = (app: { id: string } | null, names: string[]) => {
+    const removed: string[][] = [];
+    const client = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: app }) }) }) }),
+      storage: {
+        from: () => ({
+          list: async (folder: string) => ({ data: folder === `driver/${app?.id}` ? names.map((name) => ({ name })) : [] }),
+          remove: async (paths: string[]) => {
+            removed.push(paths);
+            return { error: null };
+          },
+        }),
+      },
+    };
+    return { client: client as unknown as Parameters<typeof removeDriverDocs>[0], removed };
+  };
+  it('removes every file in the application folder', async () => {
+    const { client, removed } = fake({ id: 'a1' }, ['x.jpg', 'y.pdf']);
+    expect(await removeDriverDocs(client, 'u1')).toBe(2);
+    expect(removed).toEqual([['driver/a1/x.jpg', 'driver/a1/y.pdf']]);
+  });
+  it('does nothing without an application', async () => {
+    const { client, removed } = fake(null, []);
+    expect(await removeDriverDocs(client, 'u1')).toBe(0);
+    expect(removed).toEqual([]);
   });
 });

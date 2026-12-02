@@ -69,6 +69,8 @@ const HINTS: Record<string, Msg> = {
   busy: { ms: 'Pemandu sedang dalam perjalanan lain.', en: 'The driver is on another trip.' },
   rate_limited: { ms: 'Terlalu banyak cubaan. Cuba sebentar lagi.', en: 'Too many attempts. Try again shortly.' },
   fare_locked: { ms: 'Harga yang dipersetujui sudah dikunci.', en: 'The agreed fare is locked.' },
+  outside_zone: { ms: 'Buat masa ini, penumpang hanya boleh diambil di KLIA, KLIA2, Cyberjaya dan Putrajaya (rintis). Destinasi boleh di mana-mana.', en: 'For now, pickups are only at KLIA, KLIA2, Cyberjaya and Putrajaya (pilot). You can go anywhere.' },
+  not_approved: { ms: 'Hanya pemandu rintis yang diluluskan boleh online. Daftar di jalango.my/pemandu.', en: 'Only approved pilot drivers can go online. Apply at jalango.my/pemandu.' },
 };
 export function hintMessage(hint: string | null | undefined): Msg | null {
   return hint && HINTS[hint] ? HINTS[hint] : null;

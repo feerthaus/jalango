@@ -871,3 +871,26 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
   - **`/banjir`**: laporan banjir boleh lalu / tak boleh lalu, laluan elak banjir, amaran MetMalaysia, cara bantu orang lain, kotak "Keselamatan dahulu" (jangan redah air banjir, data komuniti bukan amaran rasmi, 999, pautan Public InfoBanjir dan MetMalaysia).
   - Kandungan dalam `web/src/lib/guides.ts`; teks Melayu dijana ke dalam `cuti-sekolah.html` dan `banjir.html` semasa build (boleh dibaca tanpa JavaScript), tajuk/penerangan dalam `PAGE_TEXT`, dalam sitemap, dan dipautkan dari footer `/home`. Butang "Kongsi panduan ini" menambah `utm_campaign=<slug>`.
 - Tiada perubahan pangkalan data atau server; tiada data baru dikumpul, jadi Dasar Privasi tidak berubah.
+
+## JalanGo Ride rintis: R1 zon pickup dan R2 pendaftaran pemandu (2 Dis 2026)
+Keputusan pemilik: rintis **pickup di KLIA, KLIA2, Cyberjaya dan Putrajaya sahaja**, destinasi di mana-mana, **20–30 pemandu**. Urusan syarikat dan lesen APAD diuruskan secara berasingan; perkhidmatan kekal **demo / akan datang** sehingga lesen diperoleh.
+
+- **Migrasi `supabase/migrations/20261218000000_ride_pilot.sql` (aditif):**
+  - `ride_settings` (satu baris): `live` (lalai **false**), `enforce_pickup_zones` (lalai true), `max_drivers` (lalai 30). Tiada akses terus; hanya melalui fungsi.
+  - `ride_zones` (poligon `[[lat, lng], …]`) dengan 4 zon awal **anggaran** (KLIA T1, KLIA2, Cyberjaya, Putrajaya), boleh diubah di Admin. `ride_point_in_polygon`, `ride_pickup_zone`, `ride_pickup_allowed`.
+  - `ride_pickup_points`: titik ambil bernama dalam zon (contohnya lorong e-hailing), diurus admin; titik mesti dalam zonnya. Tiada titik dimasukkan awal: admin tambah selepas sahkan di tapak.
+  - `ride_pilot_public()` (tanpa log masuk): live, had zon, zon aktif dan titik ambil aktif. Tiada data peribadi.
+  - **Penguatkuasaan:** trigger pada `ride_demo_quotes` dan `ride_demo_trips` menolak pickup di luar zon (`hint = outside_zone`) bila had zon hidup. Pelayan `/api/ride/quote` menyemak dahulu sebelum memanggil Mapbox (422 `outside_zone`).
+  - `ride_driver_applications` + `ride_driver_documents` (RLS: pemohon sendiri dan admin 2FA sahaja; tiada akses `anon`). Sebarang perubahan oleh pemohon, termasuk dokumen baharu, menghantar permohonan untuk **disemak semula** dan pemandu yang diluluskan terus offline. Tarikh lesen/PSV/EVP/insurans/PUSPAKOM mesti belum tamat.
+  - Bucket **peribadi** `driver-docs` (5 MB, JPEG/WebP/PDF), laluan `driver/<id permohonan>/<uuid>`: tiada ID akaun dalam laluan; polisi Storage menyemak permohonan milik pemanggil.
+  - `admin_review_driver` (Lulus / Minta maklumat / Tolak / Gantung; nota wajib selain Lulus). Lulus ditolak jika dokumen wajib belum lengkap (IC, lesen, PSV, EVP, geran, insurans), ada tarikh tamat, atau had pemandu dicapai. Direkod dalam `admin_actions`.
+  - **Bila `live` dihidupkan:** hanya pemandu diluluskan boleh online (`hint = not_approved`); kenderaan, plat dan kategori diambil daripada permohonan yang diluluskan; pemandu lain yang sedang online terus offline.
+  - `admin_counts()` ditambah `drivers` (permohonan menunggu).
+- **App:**
+  - **`/pemandu`** (halaman ringan tanpa peta, sesuai untuk iklan pengambilan): penerangan rintis (label "AKAN DATANG · RINTIS", tiada janji pendapatan), borang pemandu, muat naik dokumen, status dan nota admin, serta "Tarik balik permohonan" (padam permohonan dan semua fail). Pautan dari bahagian JalanGo Ride di `/home`.
+  - **Tempahan (`/demo/ride`):** jika titik ambil di luar zon, kotak amaran dan cadangan titik ambil; "Lihat harga" disekat dengan mesej yang sama.
+  - **Admin → Ride rintis:** tab "Pemandu" (semakan dengan pautan dokumen sementara, tarikh tamat ditanda merah) dan "Zon & tetapan" (had zon, had pemandu, suis live dengan pengesahan "LESEN APAD", sunting bucu zon, tambah/ubah/padam titik ambil). Kiraan merah pada tab dan kad Admin di Profil.
+  - Padam akaun: fail dokumen pemandu dipadam dari Storage dahulu (`removeDriverDocs` dalam `server/src/routes/account.ts`), kemudian akaun (baris dipadam secara cascade).
+- **Privasi:** Dasar Privasi BM/EN ditambah bahagian pendaftaran pemandu dan tempoh simpanan.
+- **Ujian:** `web/src/utils/pilotZones.test.ts`, `server/src/routes/account.test.ts`; ujian SQL tempatan (RLS, Storage, trigger zon, gating live, kelulusan) dijalankan pada Supabase tempatan.
+- **Belum:** R3 tempahan sebenar (pemadanan, pembatalan), R4 bayaran, R5 keselamatan (SOS), R6 operasi admin, R7 app pemandu native.

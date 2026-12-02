@@ -20,6 +20,8 @@ const router = createBrowserRouter([
   { path: '/home', element: <HomePage />, errorElement: <ErrorBoundary /> },
   { path: '/privacy', element: <PrivacyPage />, errorElement: <ErrorBoundary /> },
   { path: '/terms', element: <TermsPage />, errorElement: <ErrorBoundary /> },
+  // JalanGo Ride pilot: driver applications (no map, loads fast from an ad)
+  { path: '/pemandu', lazy: page(() => import('@/pages/DriverApplyPage'), 'DriverApplyPage'), errorElement: <ErrorBoundary /> },
   // Seasonal guides (search engines, Facebook groups)
   { path: '/cuti-sekolah', lazy: page(() => import('@/pages/guides/GuidePage'), 'CutiSekolahPage'), errorElement: <ErrorBoundary /> },
   { path: '/banjir', lazy: page(() => import('@/pages/guides/GuidePage'), 'BanjirPage'), errorElement: <ErrorBoundary /> },
