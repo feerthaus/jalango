@@ -6,6 +6,8 @@ import { FareBreakdown, NegotiationBox, OfferStepper } from '@/components/rideDe
 import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/RideDemoParts';
 import { RideSearchScreen } from '@/components/rideDemo/RideSearchScreen';
 import { PilotPickupNotice } from '@/components/rideDemo/PilotPickupNotice';
+import { TripChat } from '@/components/rideDemo/TripChat';
+import { CancelReasons } from '@/components/rideDemo/CancelReasons';
 import { fetchPilotInfo } from '@/services/ridePilotService';
 import { ApiError } from '@/services/apiClient';
 import { pickupAllowed, type PilotInfo } from '@/utils/pilotZones';
@@ -30,6 +32,10 @@ import {
   negotiation,
   rateTrip,
   RideDemoError,
+  cancelTripV2,
+  tripOutcome,
+  type PassengerCancelReason,
+  type TripOutcome,
   requestQuote,
   requestTripV3,
   type HistoryRow,
@@ -126,6 +132,10 @@ export function RideDemoPage() {
   const [error, setError] = useState<string | null>(null);
   // JalanGo Ride pilot (R1): where pickups are allowed
   const [pilot, setPilot] = useState<PilotInfo | null>(null);
+  // R3: live pilot (no demo labels, no simulated driver), cancel reasons, who cancelled
+  const live = pilot?.live === true;
+  const [cancelAsk, setCancelAsk] = useState(false);
+  const [outcome, setOutcome] = useState<TripOutcome | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   // Smart Negotiation: the server's quote, the passenger's opening offer, the live negotiation
   const [quote, setQuote] = useState<RideQuote | null>(null);
@@ -480,6 +490,33 @@ export function RideDemoPage() {
     }
   };
 
+  useEffect(() => {
+    if (phase !== 'cancelled' || mode !== 'real' || !tripId) return;
+    void tripOutcome(tripId)
+      .then(setOutcome)
+      .catch(() => setOutcome(null));
+  }, [phase, mode, tripId]);
+
+  const cancelWithReason = async (reason: PassengerCancelReason) => {
+    if (tripId) await cancelTripV2(tripId, reason).catch(() => undefined);
+    setTripId(null);
+    reset(true);
+  };
+  const cancelReasons = (inTrip: boolean) => (
+    <CancelReasons<PassengerCancelReason>
+      title={t('Kenapa batal?', 'Why cancel?')}
+      reasons={[
+        { id: 'changed_mind', label: { ms: 'Tukar fikiran', en: 'Changed my mind' } },
+        ...(inTrip ? [{ id: 'driver_late' as const, label: { ms: 'Pemandu terlalu lambat', en: 'The driver is too late' } }] : []),
+        { id: 'wrong_pickup', label: { ms: 'Titik ambil salah', en: 'Wrong pickup point' } },
+        { id: 'found_other', label: { ms: 'Dapat kenderaan lain', en: 'Found another ride' } },
+        { id: 'other', label: { ms: 'Lain-lain', en: 'Other' } },
+      ]}
+      onPick={cancelWithReason}
+      onBack={() => setCancelAsk(false)}
+    />
+  );
+
   const reset = (fresh = false) => {
     if (frame.current) cancelAnimationFrame(frame.current);
     if (mode === 'real' && tripId && ['waiting', 'approach', 'arrived'].includes(phase)) void cancelTrip(tripId).catch(() => undefined);
@@ -494,6 +531,8 @@ export function RideDemoPage() {
     setOwnOffer(false);
     setStars(0);
     setError(null);
+    setCancelAsk(false);
+    setOutcome(null);
     setMode('real');
     setPhase('plan');
     if (fresh || quick) {
@@ -531,6 +570,7 @@ export function RideDemoPage() {
         <div ref={containerRef} className="h-full w-full" />
       </div>
       <DemoHeader
+        live={live}
         title={t('JalanGo Tourist Mobility', 'JalanGo Tourist Mobility')}
         right={
           <>
@@ -839,7 +879,9 @@ export function RideDemoPage() {
                   )}
                   <p className="text-[11px] text-ink-500">
                     {quote
-                      ? t('Harga cadangan JalanGo dikira di pelayan daripada laluan sebenar. DEMO · Beta komuniti: tiada bayaran sebenar.', 'JalanGo’s recommended fare is worked out on the server from the real route. DEMO · Community beta: no real payment.')
+                                      ? live
+                        ? t('Harga cadangan JalanGo dikira di pelayan daripada laluan sebenar. Anda boleh berunding; harga akhir ialah yang dipersetujui anda dan pemandu.', 'JalanGo’s recommended fare is worked out on the server from the real route. You can negotiate; the final fare is what you and the driver agree.')
+                        : t('Harga cadangan JalanGo dikira di pelayan daripada laluan sebenar. DEMO · Beta komuniti: tiada bayaran sebenar.', 'JalanGo’s recommended fare is worked out on the server from the real route. DEMO · Community beta: no real payment.')
                       : t('Harga demo daripada kadar kategori (dikira semula di pelayan), bukan tarif sebenar.', 'Demo prices from the category rates (recomputed on the server), not a real tariff.')}
                   </p>
                   <div className="space-y-1">
@@ -872,8 +914,17 @@ export function RideDemoPage() {
                     {when && <p className="text-[11px] text-ink-500">{t('Tempahan dijadualkan: pemandu ditawarkan 30 minit sebelum masa ambil.', 'Scheduled: drivers get the offer 30 minutes before pickup.')}</p>}
                   </div>
                   {!fitsParty(cat, pax, bags) && <p className="text-xs text-amber-700 dark:text-amber-300">{t('Kenderaan ini terlalu kecil untuk penumpang atau beg anda. Pilih yang lebih besar.', 'This vehicle is too small for your passengers or bags. Pick a bigger one.')}</p>}
-                  <button type="button" disabled={!fitsParty(cat, pax, bags)} onClick={() => void book()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
-                    <CarFront className="size-5" /> {canBookReal && quote ? (when ? t('Jadualkan (demo)', 'Schedule (demo)') : t('Tempah (demo)', 'Book (demo)')) : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
+                  <button type="button" disabled={!fitsParty(cat, pax, bags) || (live && !(canBookReal && quote))} onClick={() => void book()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950 disabled:opacity-40">
+                    <CarFront className="size-5" />{' '}
+                    {canBookReal && quote
+                      ? live
+                        ? when
+                          ? t('Jadualkan', 'Schedule')
+                          : t('Tempah', 'Book')
+                        : when
+                          ? t('Jadualkan (demo)', 'Schedule (demo)')
+                          : t('Tempah (demo)', 'Book (demo)')
+                      : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
                   </button>
                 </>
               )}
@@ -916,14 +967,18 @@ export function RideDemoPage() {
                     : t('Tawaran dihantar kepada pemandu terdekat dahulu (20 saat setiap pemandu).', 'The offer goes to the nearest driver first (20 seconds each).')}
                 </p>
               )}
-              {mode === 'real' && trip?.searching_for === 'searching' && waitedS >= OFFER_SIM_AFTER_S && (
+              {!live && mode === 'real' && trip?.searching_for === 'searching' && waitedS >= OFFER_SIM_AFTER_S && (
                 <button type="button" onClick={() => void runSimulation()} className="w-full rounded-2xl bg-ink-500/10 py-2.5 text-sm font-semibold">
                   {t('Tiada pemandu? Guna pemandu simulasi', 'No driver? Use a simulated driver')}
                 </button>
               )}
-              <button type="button" onClick={() => reset()} className="text-sm font-semibold text-red-600">
-                {t('Batal', 'Cancel')}
-              </button>
+              {cancelAsk && mode === 'real' && tripId ? (
+                cancelReasons(false)
+              ) : (
+                <button type="button" onClick={() => (mode === 'real' && tripId ? setCancelAsk(true) : reset())} className="text-sm font-semibold text-red-600">
+                  {t('Batal', 'Cancel')}
+                </button>
+              )}
             </div>
           )}
 
@@ -947,7 +1002,7 @@ export function RideDemoPage() {
                   </div>
                 </div>
               )}
-              <DriverCard vehicle={`${driverInfo.vehicle}${catName(shownCat) ? ` · ${catName(shownCat)}` : ''}`} plate={driverInfo.plate} simulated={mode === 'sim'} />
+              <DriverCard vehicle={`${driverInfo.vehicle}${catName(shownCat) ? ` · ${catName(shownCat)}` : ''}`} plate={driverInfo.plate} simulated={mode === 'sim'} live={live} />
               {(driverInfo.operator || driverInfo.rating) && (
                 <p className="flex items-center gap-2 text-xs text-ink-600 dark:text-ink-300">
                   {driverInfo.operator && <span className="truncate">{driverInfo.operator}</span>}
@@ -971,11 +1026,15 @@ export function RideDemoPage() {
                   {t('Tamat (demo)', 'End (demo)')}
                 </button>
               )}
-              {phase !== 'trip' && (
-                <button type="button" onClick={() => reset()} className="w-full text-sm font-semibold text-red-600">
-                  {t('Batal tempahan', 'Cancel booking')}
-                </button>
-              )}
+              {mode === 'real' && tripId && <TripChat tripId={tripId} role="passenger" />}
+              {phase !== 'trip' &&
+                (cancelAsk && mode === 'real' && tripId ? (
+                  cancelReasons(true)
+                ) : (
+                  <button type="button" onClick={() => (mode === 'real' && tripId ? setCancelAsk(true) : reset())} className="w-full text-sm font-semibold text-red-600">
+                    {t('Batal tempahan', 'Cancel booking')}
+                  </button>
+                ))}
             </>
           )}
 
@@ -1009,7 +1068,15 @@ export function RideDemoPage() {
 
           {phase === 'cancelled' && (
             <div className="space-y-3 text-center">
-              <p className="font-bold">{t('Tempahan dibatalkan atau tamat tempoh.', 'The booking was cancelled or expired.')}</p>
+              <p className="font-bold">
+                {outcome?.cancelled_by === 'driver'
+                  ? outcome.cancel_reason === 'no_show'
+                    ? t('Pemandu menunggu 5 minit di titik ambil dan menandakan anda tidak muncul.', 'The driver waited 5 minutes at the pickup and marked you as not showing up.')
+                    : t('Pemandu membatalkan tempahan. Tempah semula untuk mencari pemandu lain.', 'The driver cancelled the booking. Book again to find another driver.')
+                  : outcome?.cancelled_by === 'passenger'
+                    ? t('Anda membatalkan tempahan ini.', 'You cancelled this booking.')
+                    : t('Tempahan dibatalkan atau tamat tempoh.', 'The booking was cancelled or expired.')}
+              </p>
               <button type="button" onClick={() => reset(true)} className="w-full rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
                 {t('Tempah lagi', 'Book again')}
               </button>

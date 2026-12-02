@@ -7,7 +7,7 @@ import { useT } from '@/lib/i18n';
 import type { Place } from '@/types';
 
 /** Top bar with the DEMO badge and the disclaimer, on every ride demo screen. */
-export function DemoHeader({ title, right }: { title: string; right?: ReactNode }) {
+export function DemoHeader({ title, right, live = false }: { title: string; right?: ReactNode; live?: boolean }) {
   const [t] = useT();
   return (
     <header className="safe-top absolute inset-x-0 top-0 z-10 p-3">
@@ -15,10 +15,12 @@ export function DemoHeader({ title, right }: { title: string; right?: ReactNode 
         <LogoMark className="size-9" />
         <p className="flex-1 text-sm font-bold">{title}</p>
         {right}
-        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-ink-950">{t('DEMO', 'DEMO')}</span>
+        <span className={live ? 'rounded-full bg-jade-500 px-2 py-0.5 text-[11px] font-black text-ink-950' : 'rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-ink-950'}>{live ? t('RINTIS', 'PILOT') : t('DEMO', 'DEMO')}</span>
       </div>
       <p className="mx-auto mt-1.5 max-w-md rounded-xl bg-ink-950/70 px-3 py-1.5 text-center text-[11px] text-white">
-        {t('Prototaip untuk demonstrasi sahaja: tiada perkhidmatan sebenar, tiada bayaran.', 'Prototype for demonstration only: no real service, no payment.')}
+        {live
+          ? t('JalanGo Ride rintis: ambil di KLIA, KLIA2, Cyberjaya dan Putrajaya. Pemandu disemak JalanGo.', 'JalanGo Ride pilot: pickups at KLIA, KLIA2, Cyberjaya and Putrajaya. Drivers checked by JalanGo.')
+          : t('Prototaip untuk demonstrasi sahaja: tiada perkhidmatan sebenar, tiada bayaran.', 'Prototype for demonstration only: no real service, no payment.')}
       </p>
     </header>
   );
@@ -77,15 +79,21 @@ export function PlaceSearchBox({
 }
 
 /** The driver's car as the passenger sees it. In simulation the driver is fictional. */
-export function DriverCard({ vehicle, plate, simulated }: { vehicle: string; plate: string; simulated: boolean }) {
+export function DriverCard({ vehicle, plate, simulated, live = false }: { vehicle: string; plate: string; simulated: boolean; live?: boolean }) {
   const [t] = useT();
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-ink-50 p-3 dark:bg-ink-800/60">
       <span className="grid size-11 place-items-center rounded-full bg-jade-500/20 text-lg font-black text-jade-700">{t('P', 'D')}</span>
       <div className="min-w-0 flex-1">
         <p className="font-bold">
-          {simulated ? t('Pemandu simulasi', 'Simulated driver') : t('Pemandu demo', 'Demo driver')}{' '}
-          <span className="rounded bg-amber-400 px-1 text-[10px] font-black text-ink-950">{t('DEMO', 'DEMO')}</span>
+          {live && !simulated ? (
+            t('Pemandu rintis JalanGo', 'JalanGo pilot driver')
+          ) : (
+            <>
+              {simulated ? t('Pemandu simulasi', 'Simulated driver') : t('Pemandu demo', 'Demo driver')}{' '}
+              <span className="rounded bg-amber-400 px-1 text-[10px] font-black text-ink-950">{t('DEMO', 'DEMO')}</span>
+            </>
+          )}
         </p>
         <p className="truncate text-xs text-ink-500">{vehicle}</p>
         <p className="font-mono text-sm font-bold">{plate}</p>

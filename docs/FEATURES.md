@@ -894,3 +894,17 @@ Keputusan pemilik: rintis **pickup di KLIA, KLIA2, Cyberjaya dan Putrajaya sahaj
 - **Privasi:** Dasar Privasi BM/EN ditambah bahagian pendaftaran pemandu dan tempoh simpanan.
 - **Ujian:** `web/src/utils/pilotZones.test.ts`, `server/src/routes/account.test.ts`; ujian SQL tempatan (RLS, Storage, trigger zon, gating live, kelulusan) dijalankan pada Supabase tempatan.
 - **Belum:** R3 tempahan sebenar (pemadanan, pembatalan), R4 bayaran, R5 keselamatan (SOS), R6 operasi admin, R7 app pemandu native.
+
+## JalanGo Ride rintis: R3 tempahan sebenar (2 Dis 2026)
+Keputusan pemilik: enjin harga memberi **harga cadangan**, penumpang dan pemandu boleh **berunding**, harga akhir ialah yang dipersetujui kedua-dua pihak, **JalanGo ambil 9%** (`ride_pricing_rules.commission_rate` = 0.09, sudah lalai), **tiada had jarak hantar**. App pemandu akan dibina untuk **Android dan iPhone** (R7).
+
+Aliran tempahan dua telefon (sebut harga pelayan, rundingan, tawaran kepada pemandu terdekat satu demi satu, terima, tiba, PIN, mula, selesai, rating) sudah ada sejak demo. R3 menambah:
+- **Mod rintis bila `ride_settings.live` dihidupkan:** label DEMO diganti "RINTIS", pemandu simulasi disorok, butang "Tempah" hanya untuk tempahan sebenar (log masuk + sebut harga pelayan), dan di skrin pemandu kenderaan diambil daripada permohonan yang diluluskan. Selagi live mati, semuanya kekal demo.
+- **Pembatalan dengan sebab** (lajur `cancelled_by`, `cancel_reason` pada `ride_demo_trips`):
+  - Penumpang (sebelum perjalanan bermula): tukar fikiran, pemandu terlalu lambat, titik ambil salah, dapat kenderaan lain, lain-lain (`ride_cancel_v2`).
+  - Pemandu di titik ambil: **"Penumpang tidak muncul" hanya selepas menunggu 5 minit** (disemak di pelayan), atau penumpang minta batal, masalah kenderaan, rasa tidak selamat, lain-lain (`ride_driver_cancel`). Pemandu yang belum tiba masih boleh "Lepaskan" tempahan kepada pemandu lain.
+  - Penumpang nampak siapa yang membatalkan (`ride_trip_outcome`).
+- **Chat perjalanan** antara penumpang dan pemandu (`ride_trip_messages`, `ride_trip_send`, `ride_trip_messages_since`): butang pantas ("Saya di lorong e-hailing", "Jem sikit, lewat ~5 minit"…) dan teks ≤300 aksara, 40 mesej / 10 minit setiap pihak. Hanya dua pihak tempahan itu boleh baca, semasa tempahan berjalan dan 1 jam selepas tamat; tiada ID akaun. Dipadam bersama tempahan (30 hari).
+- **Migrasi:** `supabase/migrations/20261219000000_ride_r3.sql` (aditif).
+- **Kod:** `web/src/components/rideDemo/TripChat.tsx`, `CancelReasons.tsx`, `RideDemoPage.tsx`, `DriverDemoPage.tsx`, `RideDemoParts.tsx`, `services/rideDemoService.ts`.
+- **Belum:** R4 bayaran (tunai dahulu, lejar komisen 9%, resit), R5 keselamatan (SOS), R6 operasi admin, R7 app pemandu Android dan iPhone (GPS latar belakang).

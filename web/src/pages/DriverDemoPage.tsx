@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox } from '@/components/rideDemo/Negotiation';
 import { DemoHeader } from '@/components/rideDemo/RideDemoParts';
+import { TripChat } from '@/components/rideDemo/TripChat';
+import { CancelReasons } from '@/components/rideDemo/CancelReasons';
+import { fetchPilotInfo } from '@/services/ridePilotService';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
@@ -16,6 +19,8 @@ import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { HistoryList } from '@/pages/RideDemoPage';
 import {
+  driverCancel,
+  type DriverCancelReason,
   acceptOffer,
   advanceTrip,
   declineOffer,
@@ -58,6 +63,16 @@ const SERVICE: Record<ServiceType, [string, string]> = { airport: ['Airport', 'A
  */
 export function DriverDemoPage() {
   const [t, lang] = useT();
+  // R3: live pilot labels; a driver waiting at the pickup can end the booking with a reason
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    if (!supabase) return;
+    void fetchPilotInfo()
+      .then((p) => setLive(p.live))
+      .catch(() => setLive(false));
+  }, []);
+  const [cancelAsk, setCancelAsk] = useState(false);
+  const arrivedAt = useRef<{ id: string; at: number } | null>(null);
   usePageMeta({ title: t('Mod pemandu (demo)', 'Driver mode (demo)'), noindex: true });
   const { user, loading } = useAuth();
   const { fix, request } = useLocation();
@@ -213,6 +228,7 @@ export function DriverDemoPage() {
         <div ref={containerRef} className="h-full w-full" />
       </div>
       <DemoHeader
+        live={live}
         title={t('Mod pemandu', 'Driver mode')}
         right={
           <>
@@ -257,7 +273,14 @@ export function DriverDemoPage() {
                   <Power className="size-4" /> {profile.online ? t('Offline', 'Go offline') : t('Online', 'Go online')}
                 </button>
               </div>
-              {!profile.online && <VehicleForm profile={profile} setProfile={setProfile} categories={categories} />}
+              {!profile.online &&
+                (live ? (
+                  <p className="rounded-xl bg-jade-500/10 p-3 text-xs">
+                    {t('Rintis: kenderaan, plat dan kategori diambil daripada permohonan pemandu anda yang diluluskan (jalango.my/pemandu).', 'Pilot: your car, plate and category come from your approved driver application (jalango.my/pemandu).')}
+                  </p>
+                ) : (
+                  <VehicleForm profile={profile} setProfile={setProfile} categories={categories} />
+                ))}
 
               {profile.online && offer && (
                 <div className="space-y-2 rounded-2xl bg-jade-500/15 p-3 ring-2 ring-jade-500">
@@ -347,7 +370,7 @@ export function DriverDemoPage() {
                 {trip.status === 'accepted' ? t('Pergi ambil penumpang', 'Go to the pickup') : trip.status === 'arrived' ? t('Minta PIN penumpang', 'Ask for the passenger’s PIN') : trip.service_type === 'hourly' ? t('Lawatan sedang berjalan', 'Tour in progress') : t('Hantar ke destinasi', 'Drive to the destination')}
               </p>
               <p className="text-xs text-ink-500">
-                {t(...SERVICE[trip.service_type])} · {catName(trip.category_code)} · {rm(mid(trip.fare_min, trip.fare_max))} {t('(demo)', '(demo)')}
+                {t(...SERVICE[trip.service_type])} · {catName(trip.category_code)} · {rm(mid(trip.fare_min, trip.fare_max))} {!live && t('(demo)', '(demo)')}
                 {trip.flight_no ? ` · ✈ ${trip.flight_no}` : ''}
                 {trip.luggage != null ? t(` · ${trip.luggage} beg`, ` · ${trip.luggage} bags`) : ''}
               </p>
@@ -392,6 +415,15 @@ export function DriverDemoPage() {
               )}
               {trip.status === 'arrived' && (
                 <div className="space-y-2">
+                  {(() => {
+                    if (arrivedAt.current?.id !== trip.id) arrivedAt.current = { id: trip.id, at: Date.now() };
+                    const waited = Math.floor((Date.now() - arrivedAt.current.at) / 1000);
+                    return (
+                      <p className="text-xs text-ink-500">
+                        {t(`Menunggu di titik ambil: ${Math.floor(waited / 60)} min ${waited % 60} s`, `Waiting at the pickup: ${Math.floor(waited / 60)} min ${waited % 60} s`)}
+                      </p>
+                    );
+                  })()}
                   <label className="flex items-center gap-2 text-sm font-semibold">
                     <ShieldCheck className="size-4" /> {t('PIN penumpang', 'Passenger PIN')}
                     <input
@@ -413,6 +445,33 @@ export function DriverDemoPage() {
                   </button>
                 </div>
               )}
+              <TripChat tripId={trip.id} role="driver" />
+              {trip.status === 'arrived' &&
+                (cancelAsk ? (
+                  <CancelReasons<DriverCancelReason>
+                    title={t('Tamatkan tempahan ini?', 'End this booking?')}
+                    reasons={[
+                      {
+                        id: 'no_show',
+                        label: { ms: 'Penumpang tidak muncul', en: 'Passenger didn’t show up' },
+                        disabled: !arrivedAt.current || Date.now() - arrivedAt.current.at < 5 * 60_000,
+                        hint: t('Selepas menunggu 5 minit di titik ambil.', 'After waiting 5 minutes at the pickup.'),
+                      },
+                      { id: 'passenger_asked', label: { ms: 'Penumpang minta batal', en: 'The passenger asked to cancel' } },
+                      { id: 'vehicle_problem', label: { ms: 'Masalah kenderaan', en: 'Vehicle problem' } },
+                      { id: 'safety', label: { ms: 'Rasa tidak selamat', en: 'I don’t feel safe' } },
+                      { id: 'other', label: { ms: 'Lain-lain', en: 'Other' } },
+                    ]}
+                    onPick={async (r) => {
+                      await act(() => driverCancel(trip.id, r), t('Tak dapat batal.', 'Couldn’t cancel.'), () => setCancelAsk(false));
+                    }}
+                    onBack={() => setCancelAsk(false)}
+                  />
+                ) : (
+                  <button type="button" onClick={() => setCancelAsk(true)} className="w-full text-sm font-semibold text-red-600">
+                    {t('Tamatkan tempahan', 'End booking')}
+                  </button>
+                ))}
               {trip.status === 'in_trip' && (
                 <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'completed'), t('Tak dapat kemas kini.', 'Couldn’t update.'), () => setDone(true))} className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
                   {trip.service_type === 'hourly' ? t('Tamat lawatan', 'End tour') : t('Selesai', 'Finish')}

@@ -449,3 +449,27 @@ export interface OfferV2 extends Offer {
   round_to: number;
 }
 export const myOffersV2 = () => rpc<OfferV2[]>('ride_demo_my_offers_v2');
+
+/* ─── R3: cancellations with a reason, trip chat ─── */
+export type PassengerCancelReason = 'changed_mind' | 'driver_late' | 'wrong_pickup' | 'found_other' | 'other';
+export type DriverCancelReason = 'no_show' | 'passenger_asked' | 'vehicle_problem' | 'safety' | 'other';
+export interface TripOutcome {
+  status: TripStatus;
+  cancelled_by: 'passenger' | 'driver' | 'system' | null;
+  cancel_reason: string | null;
+  ended_at: string | null;
+}
+export interface TripMessage {
+  id: number;
+  sender: 'passenger' | 'driver';
+  body: string;
+  created_at: string;
+  mine: boolean;
+}
+export const cancelTripV2 = (id: string, reason: PassengerCancelReason) => rpc<boolean>('ride_cancel_v2', { p_id: id, p_reason: reason });
+export const driverCancel = (id: string, reason: DriverCancelReason) => rpc<boolean>('ride_driver_cancel', { p_id: id, p_reason: reason });
+export async function tripOutcome(id: string): Promise<TripOutcome | null> {
+  return (await rpc<TripOutcome[]>('ride_trip_outcome', { p_id: id }))[0] ?? null;
+}
+export const sendTripMessage = (tripId: string, body: string) => rpc<number>('ride_trip_send', { p_trip: tripId, p_body: body });
+export const tripMessagesSince = (tripId: string, after: number) => rpc<TripMessage[]>('ride_trip_messages_since', { p_trip: tripId, p_after: after });
