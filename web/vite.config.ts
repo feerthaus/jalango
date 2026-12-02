@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { HOME_TITLE, normaliseSiteUrl, OPERATOR, pageHtml, robotsTxt, siteJsonLd, sitemapXml, STATIC_PAGES, type SitemapExtra } from './src/lib/sitePaths';
 
@@ -70,10 +70,9 @@ function siteFiles(site: string, env: Record<string, string>): Plugin {
       const listings = await liveListings(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY);
       await writeFile(join(outDir, 'sitemap.xml'), sitemapXml(site, today(), listings));
       const index = await readFile(join(outDir, 'index.html'), 'utf8');
+      // "/home" → home.html: Netlify serves it at /home as is (a home/index.html would 301 to /home/)
       for (const { path, text } of STATIC_PAGES) {
-        const dir = join(outDir, path.slice(1));
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, 'index.html'), pageHtml(index, site, path, `${text.title.ms} · JalanGo`, text.description.ms));
+        await writeFile(join(outDir, `${path.slice(1)}.html`), pageHtml(index, site, path, `${text.title.ms} · JalanGo`, text.description.ms));
       }
       console.log(`[jalango] static pages: ${STATIC_PAGES.length}, sitemap listings: ${listings.length}`);
     },
