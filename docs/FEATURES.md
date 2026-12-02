@@ -364,6 +364,18 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
   - Tempahan v1 (tanpa kategori) masih berfungsi melalui fungsi lama; fungsi lama tidak boleh mengambil tempahan v2.
   - Ujian tempatan: `scripts/ride-demo/tourist_mobility_local_test.sql` (30/30) dan ujian v1 (19/19).
   - **Masih simulasi:** tiada bayaran, tiada notifikasi push (bunyi hanya bila skrin dibuka), tiada pengesahan pemandu sebenar.
+- **JalanGo Smart Negotiation (2 Dis 2026, DEMO / Beta komuniti, migrasi `20261217000000_smart_negotiation.sql`, tambahan sahaja):**
+  - **Harga cadangan dari pelayan:** bila log masuk, `POST /api/ride/quote` (perlu log masuk, had 20/min, `guardUsage`) mengira laluan sendiri melalui Mapbox dan menyimpan sebut harga (sekali guna, tamat 15 min) dalam `ride_demo_quotes`. **Jarak dan masa dari telefon tidak lagi digunakan** untuk harga tempahan baharu. Setiap kategori dapat harga cadangan tunggal, had bawah dan had atas.
+  - **Peraturan dalam `ride_pricing_rules`** (admin boleh ubah, tiada dalam kod): had bawah 70%, had atas 150% harga cadangan, 4 pusingan, 45 saat setiap tawaran, pembundaran RM0.50, komisen 9%, sebut harga 15 min.
+  - **Rundingan dua hala:** penumpang terima harga cadangan atau tawar harga sendiri. Tawaran dihantar kepada seorang pemandu terdekat; pemandu boleh terima, tawar balas atau tolak; penumpang boleh terima, tawar balas, tolak atau batal. Pusingan terakhir: terima atau tolak sahaja.
+  - Status tawaran: `pending`, `countered`, `accepted`, `rejected`, `expired`, `cancelled`; sejarah penuh dalam `ride_demo_fare_offers` (satu tawaran terbuka sahaja bagi setiap tempahan).
+  - **Ditolak atau tamat masa:** tempahan pergi ke pemandu seterusnya, bermula semula dengan tawaran asal penumpang. Pemandu yang ditolak, atau yang tawaran balasnya dibiarkan tamat oleh penumpang, tidak ditanya lagi.
+  - **Harga dikunci** bila diterima: `agreed_fare`, komisen 9% (tol dikecualikan), pendapatan bersih pemandu. Trigger menyekat sebarang perubahan selepas dikunci. Pemandu yang melepaskan tempahan berharga terkunci membatalkannya.
+  - Tol dibayar terus oleh penumpang (tepat jika jadual rasmi ada, jika tidak anggaran "~"), tanpa komisen.
+  - Aplikasi lama: `ride_demo_my_offers` dan `ride_demo_accept_v2` masih berfungsi (terima tawaran penumpang).
+  - Ujian tempatan: `scripts/ride-demo/smart_negotiation_local_test.sql` (41/41), ujian lama 30/30 dan 19/19. Ujian dua pelayar dengan server sebenar (Mapbox diganti): cadangan RM63.50 → P RM53.50 → D RM59.50 → P RM56.50 → diterima, komisen RM5.09; penolakan menghantar tempahan ke pemandu lain.
+  - **Privasi:** halaman Privasi (BM/EN) dikemas kini; tarikh 2 Dis 2026.
+  - **Kod:** `server/src/routes/ride.ts`, `web/src/components/rideDemo/Negotiation.tsx`, `web/src/utils/negotiation.ts` (dengan ujian).
 - **Kod:**
   - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
   - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)

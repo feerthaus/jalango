@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { apiPost } from '@/services/apiClient';
 import type { Coordinates } from '@/types';
 import type { RideClass, ServiceType, VehicleCategory } from '@/utils/rideDemo';
 
@@ -82,7 +83,15 @@ export interface DriverProfile {
   seats: 4 | 6;
 }
 
-export class RideDemoError extends Error {}
+export class RideDemoError extends Error {
+  constructor(
+    message: string,
+    /** the server's hint (e.g. "max_rounds"), for a translated message */
+    public readonly hint?: string,
+  ) {
+    super(message);
+  }
+}
 
 function client() {
   if (!supabase) throw new RideDemoError('The demo needs the JalanGo server, which is not connected here.');
@@ -91,7 +100,7 @@ function client() {
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await client().rpc(fn, args);
-  if (error) throw new RideDemoError(error.hint === 'rate_limited' ? 'Too many demo bookings today.' : error.hint === 'busy' ? 'Finish your current trip first.' : error.hint === 'offline' ? 'Go online first.' : error.message);
+  if (error) throw new RideDemoError(error.hint === 'rate_limited' ? 'Too many demo bookings today.' : error.hint === 'busy' ? 'Finish your current trip first.' : error.hint === 'offline' ? 'Go online first.' : error.message, error.hint || undefined);
   return data as T;
 }
 
@@ -329,3 +338,114 @@ export async function driverTripV2(): Promise<DriverTripV2 | null> {
 }
 export const startWithPin = (id: string, pin: string) => rpc<boolean>('ride_demo_start_with_pin', { p_id: id, p_pin: pin });
 export const driverHistory = () => rpc<HistoryRow[]>('ride_demo_driver_history');
+
+// ─── Smart Negotiation (DEMO) ──────────────────────────────────────────────
+
+export interface QuotePrice {
+  code: string;
+  recommended: number;
+  floor: number;
+  ceiling: number;
+}
+export interface RideQuote {
+  quote_id: string;
+  expires_at: string;
+  service_type: ServiceType;
+  distance_m: number;
+  duration_s: number;
+  hours: number | null;
+  /** passed through to the passenger; never part of the commission */
+  toll_amount: number;
+  /** false = an estimate ("~") */
+  toll_exact: boolean;
+  prices: QuotePrice[];
+  rules: { max_rounds: number; offer_ttl_s: number; round_to: number; commission_rate: number };
+}
+export interface QuoteRoute {
+  geometry: { type: 'LineString'; coordinates: [number, number][] };
+  distanceMeters: number;
+  durationSeconds: number;
+  summary: string;
+  hasTolls: boolean;
+}
+
+/** A price from the JalanGo server, which routes the trip itself (the phone's distance is never used). */
+export async function requestQuote(input: {
+  service_type: ServiceType;
+  pickup: Coordinates;
+  dest: Coordinates | null;
+  stops: Coordinates[];
+  hours: number | null;
+}): Promise<{ quote: RideQuote; route: QuoteRoute | null }> {
+  const { data } = await client().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new RideDemoError('Sign in first.');
+  return apiPost('/ride/quote', { ...input, stops: input.stops.map((s) => ({ lat: s.lat, lng: s.lng })) }, token);
+}
+
+/** Book with a quote and an opening offer (null = accept the recommended fare). */
+export function requestTripV3(p: {
+  quote_id: string;
+  category: string;
+  pickup_name: string;
+  dest_name: string | null;
+  stop_names: string[];
+  scheduled_at: string | null;
+  flight_no: string | null;
+  luggage: number | null;
+  offer: number | null;
+}): Promise<string> {
+  return rpc<string>('ride_demo_request_v3', { p });
+}
+
+export type OfferStatus = 'pending' | 'countered' | 'accepted' | 'rejected' | 'expired' | 'cancelled';
+export type Side = 'passenger' | 'driver';
+export interface NegotiationOffer {
+  id: string;
+  by: Side;
+  amount: number;
+  round: number;
+  expires_at: string;
+}
+export interface Negotiation {
+  status: TripStatus;
+  negotiation: boolean;
+  role: Side;
+  recommended: number | null;
+  floor: number | null;
+  ceiling: number | null;
+  passenger_offer: number | null;
+  max_rounds: number;
+  round_to: number;
+  offer_ttl_s: number;
+  current: NegotiationOffer | null;
+  history: { by: Side; amount: number; round: number; status: OfferStatus; at: string }[];
+  agreed_fare: number | null;
+  agreed_at: string | null;
+  toll_amount: number | null;
+  toll_exact: boolean | null;
+  commission_rate: number;
+  commission_amount: number | null;
+  driver_net: number | null;
+}
+export const negotiation = (tripId: string) => rpc<Negotiation | null>('ride_demo_negotiation', { p_trip: tripId });
+export const fareAccept = (tripId: string, offerId: string) => rpc<boolean>('ride_demo_fare_accept', { p_trip: tripId, p_offer: offerId });
+export const fareCounter = (tripId: string, offerId: string, amount: number) => rpc<string>('ride_demo_fare_counter', { p_trip: tripId, p_offer: offerId, p_amount: amount });
+export const fareReject = (tripId: string, offerId: string) => rpc<boolean>('ride_demo_fare_reject', { p_trip: tripId, p_offer: offerId });
+
+export interface OfferV2 extends Offer {
+  negotiation: boolean;
+  offer_id: string | null;
+  offer_by: Side | null;
+  offer_amount: number | null;
+  offer_round: number | null;
+  max_rounds: number;
+  offer_ttl_s: number;
+  recommended_fare: number | null;
+  fare_floor: number | null;
+  fare_ceiling: number | null;
+  toll_amount: number | null;
+  toll_exact: boolean | null;
+  round_to: number;
+}
+export const myOffersV2 = () => rpc<OfferV2[]>('ride_demo_my_offers_v2');

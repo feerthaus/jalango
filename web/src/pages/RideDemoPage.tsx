@@ -2,6 +2,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import { CalendarClock, CarFront, CheckCircle2, Clock, History, Loader2, Luggage, Navigation, Plane, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { FareBreakdown, NegotiationBox, OfferStepper } from '@/components/rideDemo/Negotiation';
 import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/RideDemoParts';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,11 +12,30 @@ import { DEFAULT_CENTER } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { cancelTrip, fetchCategories, myHistory, myTripV2, rateTrip, requestTripV2, type HistoryRow, type TourStop, type TripV2 } from '@/services/rideDemoService';
+import {
+  cancelTrip,
+  fareAccept,
+  fareCounter,
+  fareReject,
+  fetchCategories,
+  myHistory,
+  myTripV2,
+  negotiation,
+  rateTrip,
+  RideDemoError,
+  requestQuote,
+  requestTripV3,
+  type HistoryRow,
+  type Negotiation,
+  type RideQuote,
+  type TourStop,
+  type TripV2,
+} from '@/services/rideDemoService';
 import { fetchRoutes } from '@/services/routingService';
 import type { Coordinates, Route } from '@/types';
 import { formatDuration } from '@/utils/format';
 import { formatDistance, haversineMeters } from '@/utils/geo';
+import { clampOffer, hintMessage } from '@/utils/negotiation';
 import { AIRPORTS, buildTrack, categoryQuote, cleanFlightNo, nearbyStart, playbackMs, pointAt, type ServiceType, type Track, type VehicleCategory } from '@/utils/rideDemo';
 
 type Phase = 'plan' | 'quote' | 'waiting' | 'approach' | 'arrived' | 'trip' | 'done' | 'cancelled';
@@ -89,11 +109,21 @@ export function RideDemoPage() {
   const [stars, setStars] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  // Smart Negotiation: the server's quote, the passenger's opening offer, the live negotiation
+  const [quote, setQuote] = useState<RideQuote | null>(null);
+  const [ownOffer, setOwnOffer] = useState(false);
+  const [offerAmt, setOfferAmt] = useState(0);
+  const [neg, setNeg] = useState<Negotiation | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const canBookReal = Boolean(user && supabase);
   const cats = categories.length ? categories : FALLBACK_CATEGORIES;
   const cat = cats.find((c) => c.code === category) ?? cats[0];
   const catName = (c: Pick<VehicleCategory, 'name_ms' | 'name_en'> | null | undefined) => (c ? (lang === 'en' ? c.name_en : c.name_ms) : '');
+  const errText = (e: unknown) => {
+    const m = hintMessage(e instanceof RideDemoError ? e.hint : null);
+    return m ? t(m) : (e as Error).message;
+  };
 
   useEffect(() => request(), [request]);
   useEffect(() => {
@@ -142,9 +172,30 @@ export function RideDemoPage() {
     setError(null);
     setLeg(l);
     setRoute(null);
+    setQuote(null);
+    setOwnOffer(false);
     setPhase('quote');
     map.setPickup(l.pickup);
     map.setPins(l.stops.length ? l.stops.map((s) => ({ lat: s.lat, lng: s.lng })) : l.dest ? [l.dest] : [], l.stops.length > 0);
+    if (canBookReal) {
+      // signed in: the JalanGo server routes the trip and prices it (the phone's distance is never used)
+      try {
+        const res = await requestQuote({ service_type: service, pickup: l.pickup, dest: l.dest, stops: l.stops, hours: service === 'hourly' ? hours : null });
+        setQuote(res.quote);
+        if (res.route) {
+          const coords = res.route.geometry.coordinates;
+          setRoute({ id: 'quote', geometry: res.route.geometry, distanceMeters: res.route.distanceMeters, durationSeconds: res.route.durationSeconds, summary: res.route.summary, steps: [], hasTolls: res.route.hasTolls, hasMotorway: false, source: 'mapbox' });
+          map.drawLine(coords, 'trip');
+          map.fit(coords);
+        } else {
+          map.drawLine([], 'trip');
+          map.fit([[l.pickup.lng, l.pickup.lat], ...l.stops.map((s) => [s.lng, s.lat] as [number, number])]);
+        }
+        return;
+      } catch {
+        setError(t('Tak dapat dapatkan harga daripada pelayan. Anda masih boleh cuba dengan pemandu simulasi.', 'Couldn’t get a price from the server. You can still try with a simulated driver.'));
+      }
+    }
     if (!l.dest) {
       map.drawLine([], 'trip');
       map.fit([[l.pickup.lng, l.pickup.lat], ...l.stops.map((s) => [s.lng, s.lat] as [number, number])]);
@@ -164,6 +215,10 @@ export function RideDemoPage() {
   };
 
   const quoteFor = (c: VehicleCategory) => categoryQuote(c, service, { distanceMeters: route?.distanceMeters, durationSeconds: route?.durationSeconds, hours });
+  /** the server's recommended fare and bounds for a category, when there is a quote */
+  const priceFor = (code: string) => quote?.prices.find((p) => p.code === code) ?? null;
+  const chosenPrice = priceFor(category);
+  const offerBounds = chosenPrice && quote ? { floor: Number(chosenPrice.floor), ceiling: Number(chosenPrice.ceiling), roundTo: Number(quote.rules.round_to) } : null;
   const scheduledIso = when ? new Date(when).toISOString() : null;
 
   // ─── Simulation ──────────────────────────────────────────────────────────
@@ -224,30 +279,28 @@ export function RideDemoPage() {
   // ─── Real booking ────────────────────────────────────────────────────────
   const book = async () => {
     if (!leg) return;
-    if (!canBookReal || !categories.length) return void runSimulation();
+    if (!canBookReal || !categories.length || !quote) return void runSimulation();
     setError(null);
     try {
-      const id = await requestTripV2({
-        service_type: service,
+      const id = await requestTripV3({
+        quote_id: quote.quote_id,
         category,
-        pickup: leg.pickup,
         pickup_name: leg.pickupName,
-        dest: leg.dest,
         dest_name: leg.destName,
-        stops: leg.stops,
-        hours: service === 'hourly' ? hours : null,
+        stop_names: leg.stops.map((s) => s.name),
         scheduled_at: scheduledIso,
         flight_no: service === 'airport' ? cleanFlightNo(flight) : null,
         luggage: service === 'airport' ? luggage : null,
-        distance_m: route?.distanceMeters,
-        duration_s: route?.durationSeconds,
+        offer: ownOffer && offerBounds ? clampOffer(offerAmt, offerBounds) : null,
       });
       setMode('real');
       setTripId(id);
       setWaitedS(0);
       setPhase('waiting');
     } catch (e) {
-      setError((e as Error).message);
+      setError(errText(e));
+      // a used or expired quote: get a fresh price
+      if (e instanceof RideDemoError && (e.hint === 'quote_used' || e.hint === 'quote_expired' || e.hint === 'quote_missing')) void getQuote();
     }
   };
 
@@ -255,9 +308,10 @@ export function RideDemoPage() {
     if (mode !== 'real' || !tripId) return;
     let alive = true;
     const load = async () => {
-      const tr = await myTripV2(tripId).catch(() => null);
+      const [tr, n] = await Promise.all([myTripV2(tripId).catch(() => null), negotiation(tripId).catch(() => null)]);
       if (!alive || !tr) return;
       setTrip(tr);
+      setNeg(n);
       const driverAt = tr.driver_lat !== null && tr.driver_lng !== null ? { lat: tr.driver_lat, lng: tr.driver_lng } : null;
       if (driverAt) map.showCar(driverAt, tr.driver_heading ?? 0);
       const target = tr.status === 'in_trip' && tr.dest_lat !== null && tr.dest_lng !== null ? { lat: tr.dest_lat, lng: tr.dest_lng } : { lat: tr.pickup_lat, lng: tr.pickup_lng };
@@ -277,6 +331,21 @@ export function RideDemoPage() {
     };
   }, [mode, tripId, map]);
 
+  /** Accept / counter / reject in the negotiation, then refresh it. */
+  const negAct = async (fn: () => Promise<unknown>) => {
+    if (!tripId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      setNeg(await negotiation(tripId).catch(() => null));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const rate = (n: number) => {
     setStars(n);
     if (mode === 'real' && tripId) void rateTrip(tripId, n).catch(() => undefined);
@@ -291,6 +360,9 @@ export function RideDemoPage() {
     setRoute(null);
     setTripId(null);
     setTrip(null);
+    setQuote(null);
+    setNeg(null);
+    setOwnOffer(false);
     setStars(0);
     setError(null);
     setMode('real');
@@ -308,7 +380,7 @@ export function RideDemoPage() {
   const mins = Math.max(1, Math.round(remainingS / 60));
   const pin = mode === 'sim' ? simPin : trip?.pin ?? '';
   const shownCat = mode === 'real' && trip ? { name_ms: trip.category_name_ms ?? '', name_en: trip.category_name_en ?? '' } : cat;
-  const fare = mode === 'real' && trip?.fare_min != null && trip.fare_max != null ? (Number(trip.fare_min) + Number(trip.fare_max)) / 2 : cat ? (quoteFor(cat).min + quoteFor(cat).max) / 2 : 0;
+  const fare = mode === 'real' && neg?.agreed_fare != null ? Number(neg.agreed_fare) : mode === 'real' && trip?.fare_min != null && trip.fare_max != null ? (Number(trip.fare_min) + Number(trip.fare_max)) / 2 : cat ? (quoteFor(cat).min + quoteFor(cat).max) / 2 : 0;
   const driverInfo =
     mode === 'sim'
       ? { vehicle: `${catName(cat)} · ${t('Putih', 'White')}`, plate: 'DEMO 1234', operator: t('Operator Demo Sdn Bhd', 'Demo Operator Sdn Bhd'), rating: 4.9, trips: 128 }
@@ -482,7 +554,10 @@ export function RideDemoPage() {
                             role="radio"
                             aria-checked={category === c.code}
                             disabled={tooSmall}
-                            onClick={() => setCategory(c.code)}
+                            onClick={() => {
+                              setCategory(c.code);
+                              setOwnOffer(false);
+                            }}
                             className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left ring-2 disabled:opacity-40', category === c.code ? 'bg-jade-500/10 ring-jade-500' : 'ring-ink-200 dark:ring-ink-700')}
                           >
                             <CarFront className="size-6 shrink-0" />
@@ -494,15 +569,53 @@ export function RideDemoPage() {
                                 {c.features.includes('premium') && ` · ${t('premium', 'premium')}`}
                               </span>
                             </span>
-                            <span className="text-right text-sm font-black tabular-nums">{q.min === q.max ? rm(q.min) : `${rm(q.min)}–${q.max.toFixed(2)}`}</span>
+                            <span className="text-right text-sm font-black tabular-nums">{priceFor(c.code) ? rm(Number(priceFor(c.code)!.recommended)) : q.min === q.max ? rm(q.min) : `${rm(q.min)}–${q.max.toFixed(2)}`}</span>
                           </button>
                         </li>
                       );
                     })}
                   </ul>
-                  <p className="text-[11px] text-ink-500">{t('Harga demo daripada kadar kategori (dikira semula di pelayan), bukan tarif sebenar.', 'Demo prices from the category rates (recomputed on the server), not a real tariff.')}</p>
+                  {quote && offerBounds && chosenPrice && (
+                    <div className="space-y-2 rounded-2xl bg-ink-500/5 p-3">
+                      <div role="radiogroup" aria-label={t('Harga anda', 'Your price')} className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 text-xs font-semibold dark:bg-ink-900">
+                        <button type="button" role="radio" aria-checked={!ownOffer} onClick={() => setOwnOffer(false)} className={cn('rounded-lg py-1.5', !ownOffer && 'bg-white shadow-sm dark:bg-ink-700')}>
+                          {t(`Terima ${rm(Number(chosenPrice.recommended))}`, `Accept ${rm(Number(chosenPrice.recommended))}`)}
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={ownOffer}
+                          onClick={() => {
+                            setOwnOffer(true);
+                            setOfferAmt(Number(chosenPrice.recommended));
+                          }}
+                          className={cn('rounded-lg py-1.5', ownOffer && 'bg-white shadow-sm dark:bg-ink-700')}
+                        >
+                          {t('Tawar harga', 'Make an offer')}
+                        </button>
+                      </div>
+                      {ownOffer && (
+                        <>
+                          <OfferStepper value={offerAmt} onChange={setOfferAmt} bounds={offerBounds} label={t('Tawaran anda (RM)', 'Your offer (RM)')} />
+                          <p className="text-[11px] text-ink-500">
+                            {t(`Had ${rm(offerBounds.floor)}–${rm(offerBounds.ceiling)}. Pemandu boleh terima, tawar balas atau tolak.`, `Range ${rm(offerBounds.floor)}–${rm(offerBounds.ceiling)}. The driver can accept, counter or reject.`)}
+                          </p>
+                        </>
+                      )}
+                      {Number(quote.toll_amount) > 0 && (
+                        <p className="text-[11px] text-ink-500">
+                          {t(`Tol ${quote.toll_exact ? '' : '~'}${rm(Number(quote.toll_amount))} dibayar berasingan, tanpa komisen.`, `Tolls ${quote.toll_exact ? '' : '~'}${rm(Number(quote.toll_amount))} are paid separately, with no commission.`)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-ink-500">
+                    {quote
+                      ? t('Harga cadangan JalanGo dikira di pelayan daripada laluan sebenar. DEMO · Beta komuniti: tiada bayaran sebenar.', 'JalanGo’s recommended fare is worked out on the server from the real route. DEMO · Community beta: no real payment.')
+                      : t('Harga demo daripada kadar kategori (dikira semula di pelayan), bukan tarif sebenar.', 'Demo prices from the category rates (recomputed on the server), not a real tariff.')}
+                  </p>
                   <button type="button" onClick={() => void book()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-jade-500 py-3 text-base font-bold text-ink-950">
-                    <CarFront className="size-5" /> {canBookReal ? (when ? t('Jadualkan (demo)', 'Schedule (demo)') : t('Tempah (demo)', 'Book (demo)')) : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
+                    <CarFront className="size-5" /> {canBookReal && quote ? (when ? t('Jadualkan (demo)', 'Schedule (demo)') : t('Tempah (demo)', 'Book (demo)')) : t('Cuba dengan pemandu simulasi', 'Try with a simulated driver')}
                   </button>
                 </>
               )}
@@ -515,8 +628,10 @@ export function RideDemoPage() {
               <p className="font-bold">
                 {trip?.searching_for === 'scheduled'
                   ? t('Tempahan dijadualkan', 'Booking scheduled')
-                  : trip?.searching_for === 'offered'
-                    ? t('Pemandu sedang menimbang tawaran…', 'A driver is considering the offer…')
+                  : trip?.searching_for === 'offered' && neg?.current?.by === 'driver'
+                    ? t('Pemandu membuat tawaran balas', 'The driver made a counter-offer')
+                    : trip?.searching_for === 'offered'
+                      ? t('Pemandu sedang menimbang tawaran…', 'A driver is considering the offer…')
                     : t('Mencari pemandu terdekat…', 'Finding the nearest driver…')}
               </p>
               {trip?.scheduled_at && (
@@ -524,8 +639,26 @@ export function RideDemoPage() {
                   {new Date(trip.scheduled_at).toLocaleString(lang === 'ms' ? 'ms-MY' : 'en-MY', { dateStyle: 'medium', timeStyle: 'short' })} · {t('pemandu ditawarkan 30 minit sebelum', 'drivers get it 30 minutes before')}
                 </p>
               )}
-              {mode === 'real' && trip?.searching_for !== 'scheduled' && <p className="text-xs text-ink-500">{t('Tawaran dihantar kepada pemandu terdekat dahulu (20 saat setiap pemandu).', 'The offer goes to the nearest driver first (20 seconds each).')}</p>}
-              {mode === 'real' && trip?.searching_for !== 'scheduled' && waitedS >= OFFER_SIM_AFTER_S && (
+              {mode === 'real' && neg?.negotiation && neg.current && (
+                <div className="text-left">
+                  <NegotiationBox
+                    n={neg}
+                    busy={busy}
+                    onAccept={(id) => void negAct(() => fareAccept(tripId!, id))}
+                    onCounter={(id, amount) => void negAct(() => fareCounter(tripId!, id, amount))}
+                    onReject={(id) => void negAct(() => fareReject(tripId!, id))}
+                  />
+                </div>
+              )}
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              {mode === 'real' && trip?.searching_for === 'searching' && (
+                <p className="text-xs text-ink-500">
+                  {neg?.negotiation
+                    ? t(`Tawaran anda ${rm(Number(neg.passenger_offer ?? 0))} dihantar kepada pemandu terdekat dahulu.`, `Your offer of ${rm(Number(neg.passenger_offer ?? 0))} goes to the nearest driver first.`)
+                    : t('Tawaran dihantar kepada pemandu terdekat dahulu (20 saat setiap pemandu).', 'The offer goes to the nearest driver first (20 seconds each).')}
+                </p>
+              )}
+              {mode === 'real' && trip?.searching_for === 'searching' && waitedS >= OFFER_SIM_AFTER_S && (
                 <button type="button" onClick={() => void runSimulation()} className="w-full rounded-2xl bg-ink-500/10 py-2.5 text-sm font-semibold">
                   {t('Tiada pemandu? Guna pemandu simulasi', 'No driver? Use a simulated driver')}
                 </button>
@@ -567,6 +700,7 @@ export function RideDemoPage() {
                   )}
                 </p>
               )}
+              {mode === 'real' && neg?.agreed_fare != null && <FareBreakdown n={neg} perspective="passenger" />}
               {mode === 'real' && <p className="text-[11px] text-ink-500">{t('Kedudukan pemandu dikemas kini setiap 3 saat.', 'The driver’s position updates every 3 seconds.')}</p>}
               {leg && leg.stops.length > 0 && (phase === 'trip' || phase === 'arrived') && <StopList stops={mode === 'real' && trip ? trip.stops : leg.stops} />}
               {mode === 'sim' && phase === 'arrived' && (
@@ -591,8 +725,16 @@ export function RideDemoPage() {
             <div className="space-y-3 text-center">
               <CheckCircle2 className="mx-auto size-10 text-jade-500" />
               <p className="text-lg font-black">{service === 'hourly' ? t('Lawatan selesai', 'Tour finished') : t('Anda telah tiba', 'You have arrived')}</p>
-              <p className="text-2xl font-black tabular-nums">{rm(fare)}</p>
-              <p className="text-[11px] text-ink-500">{t('Tambang demo: tiada bayaran dikenakan.', 'Demo fare: nothing is charged.')}</p>
+              {mode === 'real' && neg?.agreed_fare != null ? (
+                <div className="text-left">
+                  <FareBreakdown n={neg} perspective="passenger" />
+                </div>
+              ) : (
+                <>
+                  <p className="text-2xl font-black tabular-nums">{rm(fare)}</p>
+                  <p className="text-[11px] text-ink-500">{t('Tambang demo: tiada bayaran dikenakan.', 'Demo fare: nothing is charged.')}</p>
+                </>
+              )}
               <div className="flex justify-center gap-1" role="radiogroup" aria-label={t('Nilai pemandu', 'Rate the driver')}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(`${n} bintang`, `${n} stars`)} onClick={() => rate(n)}>
