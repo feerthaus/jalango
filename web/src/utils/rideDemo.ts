@@ -115,9 +115,13 @@ export function categoryQuote(
   return { min: Math.round(fare * 0.93 * 2) / 2, max: Math.round(fare * 1.07 * 2) / 2 };
 }
 
-/** Main airports for airport transfers (terminal coordinates, approximate). */
+/**
+ * Main airports for airport transfers: a point on the landside road at each
+ * terminal (must be routable by car; airside points such as the KLIA satellite
+ * building give "no route").
+ */
 export const AIRPORTS: { code: string; name: string; lat: number; lng: number }[] = [
-  { code: 'KUL1', name: 'KLIA Terminal 1', lat: 2.7456, lng: 101.7072 },
+  { code: 'KUL1', name: 'KLIA Terminal 1', lat: 2.7527, lng: 101.7055 },
   { code: 'KUL2', name: 'KLIA Terminal 2', lat: 2.7429, lng: 101.6857 },
   { code: 'SZB', name: 'Subang (Sultan Abdul Aziz Shah)', lat: 3.1306, lng: 101.5494 },
   { code: 'PEN', name: 'Penang International', lat: 5.2971, lng: 100.2769 },
