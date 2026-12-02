@@ -6,7 +6,7 @@ const ms: LegalSection[] = [
     title: 'Siapa kami',
     body: (
       <p>
-        JalanGo ialah aplikasi navigasi dan komuniti jalan raya untuk pengguna di Malaysia, dikendalikan oleh <strong>{LEGAL.operator}</strong> (“kami”).
+        JalanGo ialah aplikasi navigasi dan komuniti jalan raya untuk pengguna di Malaysia, dikendalikan oleh <strong>{LEGAL.operator}</strong> (No. Pendaftaran SSM {LEGAL.registration}), {LEGAL.address} (“kami”).
         Dasar ini menerangkan data peribadi yang kami proses selaras dengan Akta Perlindungan Data Peribadi 2010 (PDPA). Hubungi kami: <Contact lang="ms" />.
       </p>
     ),
@@ -142,7 +142,7 @@ const en: LegalSection[] = [
     title: 'Who we are',
     body: (
       <p>
-        JalanGo is a navigation and road-community app for users in Malaysia, operated by <strong>{LEGAL.operator}</strong> (“we”). This policy explains the personal data we
+        JalanGo is a navigation and road-community app for users in Malaysia, operated by <strong>{LEGAL.operator}</strong> (SSM registration no. {LEGAL.registration}), {LEGAL.address} (“we”). This policy explains the personal data we
         process, in line with Malaysia’s Personal Data Protection Act 2010 (PDPA). Contact: <Contact lang="en" />.
       </p>
     ),

@@ -10,6 +10,7 @@ import { normalizePhone } from '@/lib/driverProfile';
 import { cn } from '@/lib/cn';
 import { DOC_LABEL, KIND_LABEL, MY_STATES, STATUS_LABEL } from '@/lib/operatorLabels';
 import { useT } from '@/lib/i18n';
+import { PAGE_TEXT } from '@/lib/sitePaths';
 import {
   deleteOperatorDoc,
   docUrls,
@@ -31,7 +32,7 @@ const fmtDate = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:
 /** Marketplace phase 0: register a business (homestay or licensed car rental) for review. */
 export function BusinessPage() {
   const [t] = useT();
-  usePageMeta({ title: t('Daftar bisnes', 'List your business'), description: t('Senaraikan homestay, kereta sewa atau kedai makan anda di JalanGo. Percuma untuk bermula, disemak oleh pasukan JalanGo.', 'List your homestay, rental car or food business on JalanGo. Free to start, checked by the JalanGo team.'), canonicalPath: '/business' });
+  usePageMeta({ title: t(PAGE_TEXT.business.title), description: t(PAGE_TEXT.business.description), canonicalPath: '/business' });
   const { user, loading } = useAuth();
   const [operator, setOperator] = useState<Operator | null>(null);
   const [docs, setDocs] = useState<OperatorDocument[]>([]);

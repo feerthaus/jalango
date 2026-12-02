@@ -4,27 +4,77 @@ import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { normaliseSiteUrl, robotsTxt, sitemapXml } from './src/lib/sitePaths';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { HOME_TITLE, normaliseSiteUrl, OPERATOR, pageHtml, robotsTxt, siteJsonLd, sitemapXml, STATIC_PAGES, type SitemapExtra } from './src/lib/sitePaths';
+
+/**
+ * Live listings (/sewa/<id>) for the sitemap, read with the public key the app
+ * uses (row-level security returns only live listings of approved operators).
+ * Best effort: without the keys or the network, the sitemap has no listings.
+ */
+async function liveListings(supabaseUrl?: string, anonKey?: string): Promise<SitemapExtra[]> {
+  if (!supabaseUrl || !anonKey) return [];
+  try {
+    const res = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/rest/v1/listings?select=id,updated_at&status=eq.live&order=updated_at.desc&limit=500`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = (await res.json()) as { id: string; updated_at: string | null }[];
+    return rows.filter((r) => /^[0-9a-f-]{36}$/i.test(r.id)).map((r) => ({ path: `/sewa/${r.id}`, lastmod: r.updated_at?.slice(0, 10) }));
+  } catch (err) {
+    console.warn(`[jalango] sitemap: listings skipped (${(err as Error).message})`);
+    return [];
+  }
+}
 
 /**
  * One site address for the whole build (VITE_SITE_URL, else the Netlify one):
- * fills __SITE_URL__ in index.html and writes robots.txt and sitemap.xml.
+ * fills __SITE_URL__ in index.html, gives "/" its title and the site's
+ * structured data, writes robots.txt and sitemap.xml (with live listings), and
+ * a static HTML per public page with its own title, description and canonical
+ * URL (search engines and link previews read these before any script runs).
  */
-function siteFiles(site: string): Plugin {
-  const files = () => ({ 'robots.txt': robotsTxt(site), 'sitemap.xml': sitemapXml(site, new Date().toISOString().slice(0, 10)) });
+function siteFiles(site: string, env: Record<string, string>): Plugin {
+  const today = () => new Date().toISOString().slice(0, 10);
+  let outDir = '';
+  let building = false;
   return {
     name: 'jalango-site-files',
-    transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', site),
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+      building = config.command === 'build';
+    },
+    transformIndexHtml: (html) =>
+      html
+        .replaceAll('__SITE_URL__', site)
+        .replace(/<title>[^<]*<\/title>/, `<title>${HOME_TITLE}</title>`)
+        .replace('</head>', `    ${siteJsonLd(site, OPERATOR)}\n  </head>`),
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const name = req.url === '/robots.txt' ? 'robots.txt' : req.url === '/sitemap.xml' ? 'sitemap.xml' : null;
-        if (!name) return next();
-        res.setHeader('Content-Type', name.endsWith('.xml') ? 'application/xml' : 'text/plain');
-        res.end(files()[name]);
+        if (req.url === '/robots.txt') {
+          res.setHeader('Content-Type', 'text/plain');
+          return res.end(robotsTxt(site));
+        }
+        if (req.url === '/sitemap.xml') {
+          res.setHeader('Content-Type', 'application/xml');
+          return res.end(sitemapXml(site, today()));
+        }
+        next();
       });
     },
-    generateBundle() {
-      for (const [fileName, source] of Object.entries(files())) this.emitFile({ type: 'asset', fileName, source });
+    async closeBundle() {
+      if (!building || !outDir) return;
+      await writeFile(join(outDir, 'robots.txt'), robotsTxt(site));
+      const listings = await liveListings(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY);
+      await writeFile(join(outDir, 'sitemap.xml'), sitemapXml(site, today(), listings));
+      const index = await readFile(join(outDir, 'index.html'), 'utf8');
+      // "/home" → home.html: Netlify serves it at /home as is (a home/index.html would 301 to /home/)
+      for (const { path, text } of STATIC_PAGES) {
+        await writeFile(join(outDir, `${path.slice(1)}.html`), pageHtml(index, site, path, `${text.title.ms} · JalanGo`, text.description.ms));
+      }
+      console.log(`[jalango] static pages: ${STATIC_PAGES.length}, sitemap listings: ${listings.length}`);
     },
   };
 }
@@ -47,7 +97,7 @@ function buildVersion(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), buildVersion(), siteFiles(normaliseSiteUrl(loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL))],
+  plugins: [react(), tailwindcss(), buildVersion(), siteFiles(normaliseSiteUrl(loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL), loadEnv(mode, process.cwd(), 'VITE_'))],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

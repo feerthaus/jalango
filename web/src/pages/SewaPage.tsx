@@ -18,6 +18,7 @@ import { fetchPublicListings, type PublicListing } from '@/services/marketServic
 import type { OperatorKind } from '@/services/operatorService';
 import { haversineMeters } from '@/utils/geo';
 import { useT, type Msg } from '@/lib/i18n';
+import { PAGE_TEXT } from '@/lib/sitePaths';
 
 const KINDS: { id: OperatorKind | 'all'; label: Msg; icon?: typeof Car }[] = [
   { id: 'all', label: { ms: 'Semua', en: 'All' } },
@@ -29,7 +30,7 @@ const KINDS: { id: OperatorKind | 'all'; label: Msg; icon?: typeof Car }[] = [
 /** "Sewa & Makan": verified car rentals, homestays and food businesses, nearest first. Never shown while driving. */
 export function SewaPage() {
   const [t] = useT();
-  usePageMeta({ title: t('Sewa & Makan', 'Rent & Food'), description: t('Homestay, kereta sewa dan kedai makan yang pemiliknya disemak JalanGo. Hubungi terus melalui WhatsApp.', 'Homestays, rental cars and food businesses whose owners JalanGo has checked. Contact them directly on WhatsApp.'), canonicalPath: '/sewa' });
+  usePageMeta({ title: t(PAGE_TEXT.sewa.title), description: t(PAGE_TEXT.sewa.description), canonicalPath: '/sewa' });
   const navigating = useIsNavigating();
   const [params, setParams] = useSearchParams();
   const kind = (params.get('jenis') as OperatorKind | null) ?? 'all';

@@ -8,7 +8,7 @@ const ms: LegalSection[] = [
     body: (
       <p>
         Dengan menggunakan JalanGo, anda bersetuju dengan Terma Penggunaan ini dan <Link to="/privacy" className="font-semibold text-jade-700 underline dark:text-jade-400">Dasar Privasi</Link> kami.
-        Jika tidak bersetuju, sila jangan gunakan perkhidmatan ini. JalanGo dikendalikan oleh <strong>{LEGAL.operator}</strong> dan sedang dalam fasa <strong>beta</strong>.
+        Jika tidak bersetuju, sila jangan gunakan perkhidmatan ini. JalanGo dikendalikan oleh <strong>{LEGAL.operator}</strong> (No. Pendaftaran SSM {LEGAL.registration}), {LEGAL.address}, dan sedang dalam fasa <strong>beta</strong>.
       </p>
     ),
   },
@@ -127,7 +127,7 @@ const en: LegalSection[] = [
     body: (
       <p>
         By using JalanGo you agree to these Terms of Use and our <Link to="/privacy" className="font-semibold text-jade-700 underline dark:text-jade-400">Privacy Policy</Link>. If you
-        don’t agree, please don’t use the service. JalanGo is operated by <strong>{LEGAL.operator}</strong> and is currently in <strong>beta</strong>.
+        don’t agree, please don’t use the service. JalanGo is operated by <strong>{LEGAL.operator}</strong> (SSM registration no. {LEGAL.registration}), {LEGAL.address}, and is currently in <strong>beta</strong>.
       </p>
     ),
   },

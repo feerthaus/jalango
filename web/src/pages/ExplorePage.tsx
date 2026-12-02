@@ -25,6 +25,7 @@ import { searchNearbyCategory } from '@/services/geocodingService';
 import type { Coordinates, ExploreCategory, Place } from '@/types';
 import { FuelPriceCard } from '@/components/fuel/FuelPriceCard';
 import { useT } from '@/lib/i18n';
+import { PAGE_TEXT } from '@/lib/sitePaths';
 
 const CATEGORIES: { id: ExploreCategory; label: [ms: string, en: string]; icon: LucideIcon }[] = [
   { id: 'petrol', label: ['Minyak', 'Petrol'], icon: Fuel },
@@ -41,7 +42,7 @@ type NearbyState = { status: 'idle' | 'loading' | 'done' | 'error'; results: Pla
 
 export function ExplorePage() {
   const [t] = useT();
-  usePageMeta({ title: t('Teroka', 'Explore'), description: t('Cari stesen minyak, R&R, homestay, kereta sewa, makan, cas EV, parkir dan hospital berdekatan di Malaysia.', 'Find nearby petrol stations, R&R stops, homestays, rental cars, food, EV charging, parking and hospitals in Malaysia.') });
+  usePageMeta({ title: t(PAGE_TEXT.explore.title), description: t(PAGE_TEXT.explore.description) });
   const { searchMode } = useServiceStatus();
   const { fix } = useLocation();
   const { map } = useMapContext();

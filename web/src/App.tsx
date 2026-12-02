@@ -1,51 +1,45 @@
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router';
 import { AppProviders } from '@/contexts/AppProviders';
-import { AppLayout } from '@/layouts/AppLayout';
-import { ListingPage } from '@/pages/ListingPage';
-import { SewaPage } from '@/pages/SewaPage';
-import { ExplorePage } from '@/pages/ExplorePage';
-import { MapPage } from '@/pages/MapPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { BusinessPage } from '@/pages/BusinessPage';
-import { ListingEditorPage } from '@/pages/ListingEditorPage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { SavedPage } from '@/pages/SavedPage';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { PrivacyPage } from '@/pages/legal/PrivacyPage';
 import { TermsPage } from '@/pages/legal/TermsPage';
-import { AdminPage } from '@/pages/AdminPage';
 import { HomePage } from '@/pages/HomePage';
-import { LiveViewPage } from '@/pages/LiveViewPage';
-import { RideDemoPage } from '@/pages/RideDemoPage';
-import { DriverDemoPage } from '@/pages/DriverDemoPage';
 import { useEffect } from 'react';
 import { pingActivity } from '@/lib/activity';
+
+/** Pages with a map load mapbox-gl (~1.6 MB) only when opened, so the homepage and other light pages stay fast. */
+const page = (load: () => Promise<Record<string, unknown>>, name: string) => async () => ({ Component: (await load())[name] as React.ComponentType });
 
 const router = createBrowserRouter([
   // Public homepage; the map app stays at "/" (installed apps, ?tempat= links, convoy invites)
   { path: '/home', element: <HomePage />, errorElement: <ErrorBoundary /> },
   { path: '/privacy', element: <PrivacyPage />, errorElement: <ErrorBoundary /> },
   { path: '/terms', element: <TermsPage />, errorElement: <ErrorBoundary /> },
-  { path: '/admin', element: <AdminPage />, errorElement: <ErrorBoundary /> },
-  { path: '/live/:token', element: <LiveViewPage />, errorElement: <ErrorBoundary /> },
+  { path: '/admin', lazy: page(() => import('@/pages/AdminPage'), 'AdminPage'), errorElement: <ErrorBoundary /> },
+  { path: '/live/:token', lazy: page(() => import('@/pages/LiveViewPage'), 'LiveViewPage'), errorElement: <ErrorBoundary /> },
   // Ride-hailing prototype for investors: demo only, nothing is booked or stored
-  { path: '/demo/ride', element: <RideDemoPage />, errorElement: <ErrorBoundary /> },
-  { path: '/demo/driver', element: <DriverDemoPage />, errorElement: <ErrorBoundary /> },
+  { path: '/demo/ride', lazy: page(() => import('@/pages/RideDemoPage'), 'RideDemoPage'), errorElement: <ErrorBoundary /> },
+  { path: '/demo/driver', lazy: page(() => import('@/pages/DriverDemoPage'), 'DriverDemoPage'), errorElement: <ErrorBoundary /> },
   { path: '/convoy/:code', element: <ConvoyInvite /> },
   {
-    element: <AppLayout />,
+    // the app's map is the backdrop of every page in this layout
+    lazy: page(() => import('@/layouts/AppLayout'), 'AppLayout'),
     errorElement: <ErrorBoundary />,
     children: [
-      { index: true, element: <MapPage /> },
-      { path: 'explore', element: <ExplorePage /> },
-      { path: 'sewa', element: <SewaPage /> },
-      { path: 'sewa/:id', element: <ListingPage /> },
+      { index: true, lazy: page(() => import('@/pages/MapPage'), 'MapPage') },
+      { path: 'explore', lazy: page(() => import('@/pages/ExplorePage'), 'ExplorePage') },
+      { path: 'sewa', lazy: page(() => import('@/pages/SewaPage'), 'SewaPage') },
+      { path: 'sewa/:id', lazy: page(() => import('@/pages/ListingPage'), 'ListingPage') },
       { path: 'reports', element: <ReportsPage /> },
       { path: 'saved', element: <SavedPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'business', element: <BusinessPage /> },
-      { path: 'business/listings/:id', element: <ListingEditorPage /> },
+      { path: 'business/listings/:id', lazy: page(() => import('@/pages/ListingEditorPage'), 'ListingEditorPage') },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

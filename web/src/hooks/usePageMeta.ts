@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { absoluteUrl } from '@/lib/site';
+import { HOME_TITLE } from '@/lib/sitePaths';
 
 export interface PageMeta {
   /** Page name ("Sewa & Makan"); null for the app's own name */
@@ -15,10 +16,10 @@ export interface PageMeta {
 
 export const DEFAULT_TITLE = 'JalanGo';
 
-/** "Sewa & Makan" → "Sewa & Makan · JalanGo"; null → "JalanGo". */
+/** "Sewa & Makan" → "Sewa & Makan · JalanGo"; null (the map app at "/") → "JalanGo: navigasi untuk jalan Malaysia". */
 export function pageTitle(title: string | null | undefined): string {
   const t = title?.trim();
-  return t ? `${t} · ${DEFAULT_TITLE}` : DEFAULT_TITLE;
+  return t ? `${t} · ${DEFAULT_TITLE}` : HOME_TITLE;
 }
 
 /** Find or create <meta name|property=…> / <link rel=…> in <head>. */
