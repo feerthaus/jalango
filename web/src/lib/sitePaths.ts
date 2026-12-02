@@ -54,8 +54,8 @@ export const PAGE_TEXT = {
   home: {
     title: { ms: 'Navigasi, tempat menarik & bisnes tempatan Malaysia', en: 'Navigation, places & local businesses in Malaysia' },
     description: {
-      ms: 'JalanGo: navigasi percuma untuk jalan Malaysia dengan panduan suara BM dan laporan komuniti. Cari homestay, kereta sewa, makan dan tempat menarik, atau daftar bisnes anda.',
-      en: 'JalanGo: free navigation for Malaysian roads with Malay voice guidance and community reports. Find homestays, rental cars, food and places to visit, or list your business.',
+      ms: 'JalanGo: navigasi percuma untuk jalan Malaysia dengan panduan suara BM. Cari homestay, kereta sewa dan makan, cuba demo e-hailing JalanGo Ride, atau daftar bisnes anda.',
+      en: 'JalanGo: free navigation for Malaysian roads with Malay voice guidance. Find homestays, rental cars and food, try the JalanGo Ride ride-hailing demo, or list your business.',
     },
   },
   explore: {

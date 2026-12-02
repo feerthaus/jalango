@@ -4,12 +4,15 @@ import {
   BedDouble,
   Camera,
   Car,
+  Clock,
+  Handshake,
   Fuel,
   Heart,
   Map as MapIcon,
   Megaphone,
   MessageSquare,
   Mic,
+  Plane,
   Route as RouteIcon,
   Share2,
   ShieldCheck,
@@ -244,8 +247,30 @@ export function HomePage() {
           </div>
         </Section>
 
+        {/* Ride (beta demo): honest about what exists today */}
+        <Section id="ride" eyebrow={t('JalanGo Ride · Beta', 'JalanGo Ride · Beta')} title={t('E-hailing & pengangkutan pelancong (akan datang)', 'Ride-hailing & tourist transport (coming soon)')} muted>
+          <p className="max-w-3xl text-ink-600 dark:text-ink-300">
+            {t(
+              'Kami sedang membina JalanGo Ride: tempah kereta seperti e-hailing, dengan harga cadangan JalanGo dan rundingan harga dua hala antara penumpang dan pemandu. Ia kini dalam demo untuk ujian komuniti; belum ada perkhidmatan sebenar atau bayaran.',
+              'We are building JalanGo Ride: book a car like ride-hailing, with a JalanGo recommended fare and two-way fare negotiation between passenger and driver. It is a demo for community testing today; there is no real service or payment yet.',
+            )}
+          </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <Card icon={Plane} title={t('Pindahan lapangan terbang', 'Airport transfers')} text={t('Ke dan dari KLIA, KLIA2, Subang, Pulau Pinang, Langkawi, Kota Kinabalu, Kuching dan lain-lain.', 'To and from KLIA, KLIA2, Subang, Penang, Langkawi, Kota Kinabalu, Kuching and more.')} tone="bg-sky-500/12 text-sky-700 dark:text-sky-300" />
+            <Card icon={Clock} title={t('Sewa pemandu ikut jam', 'Hire a driver by the hour')} text={t('Pemandu dan kenderaan untuk beberapa jam, sesuai untuk pelancong dan lawatan.', 'A driver and car for a few hours, for tourists and day trips.')} tone="bg-amber-500/12 text-amber-700 dark:text-amber-300" />
+            <Card icon={RouteIcon} title={t('Banyak hentian', 'Multi-stop trips')} text={t('Beberapa destinasi dalam satu tempahan.', 'Several destinations in one booking.')} tone="bg-violet-500/12 text-violet-700 dark:text-violet-300" />
+            <Card icon={Handshake} title={t('Rundingan harga', 'Fare negotiation')} text={t('Harga cadangan JalanGo; penumpang dan pemandu boleh tawar-menawar dalam had yang adil.', 'A JalanGo recommended fare; passenger and driver can negotiate within fair limits.')} tone="bg-jade-500/12 text-jade-700 dark:text-jade-300" />
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link to="/demo/ride" className="inline-flex items-center gap-2 rounded-2xl bg-jade-500 px-5 py-3 font-bold text-ink-950 hover:bg-jade-400">
+              <Car className="size-5" /> {t('Cuba demo JalanGo Ride', 'Try the JalanGo Ride demo')}
+            </Link>
+            <p className="text-xs text-ink-500">{t('Perkhidmatan sebenar hanya akan dilancarkan selepas mendapat kelulusan yang diperlukan.', 'The real service will only launch once the required approvals are in place.')}</p>
+          </div>
+        </Section>
+
         {/* About */}
-        <Section id="tentang" eyebrow={t('Tentang JalanGo', 'About JalanGo')} title={t('Dibina di Malaysia, untuk jalan Malaysia', 'Built in Malaysia, for Malaysian roads')} muted>
+        <Section id="tentang" eyebrow={t('Tentang JalanGo', 'About JalanGo')} title={t('Dibina di Malaysia, untuk jalan Malaysia', 'Built in Malaysia, for Malaysian roads')}>
           <div className="grid gap-3 md:grid-cols-3">
             <Card icon={MapIcon} title={t('Pengetahuan tempatan', 'Local knowledge')} text={t('Kamera AWAS, R&R, harga minyak, tol dan nama jalan tempatan: perkara yang aplikasi global terlepas pandang.', 'AWAS cameras, R&R stops, fuel prices, tolls and local street names: what global apps miss.')} tone="bg-sky-500/12 text-sky-700 dark:text-sky-300" />
             <Card icon={Users} title={t('Dikuasakan komuniti', 'Powered by the community')} text={t('Setiap laporan, laluan dan tempat yang dikongsi pemandu menjadikan JalanGo lebih tepat untuk semua.', 'Every report, route and place drivers share makes JalanGo better for everyone.')} tone="bg-violet-500/12 text-violet-700 dark:text-violet-300" />
@@ -254,7 +279,7 @@ export function HomePage() {
         </Section>
 
         {/* Support (placeholder: no payments yet) */}
-        <Section id="sokong" eyebrow={t('Sokong JalanGo', 'Support JalanGo')} title={t('Bantu JalanGo terus berkembang', 'Help JalanGo keep growing')}>
+        <Section id="sokong" eyebrow={t('Sokong JalanGo', 'Support JalanGo')} title={t('Bantu JalanGo terus berkembang', 'Help JalanGo keep growing')} muted>
           <div className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-ink-200 md:flex-row md:items-center dark:bg-ink-900 dark:ring-ink-800">
             <Heart className="size-8 shrink-0 text-red-500" />
             <div className="flex-1">
