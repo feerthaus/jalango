@@ -393,6 +393,9 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
     - Butang **+** dan "Perlu bantuan?" ke Banyak hentian dan Sewa ikut jam.
     - "Tukar" titik ambil membuka skrin carian yang sama (tiada kotak carian kedua dalam panel). Semua kotak input penumpang 16px supaya iPhone tidak zum dan memotong skrin.
     - Kod: `web/src/components/rideDemo/RideSearchScreen.tsx`. Ujian dua pelayar: 18 semakan skrin carian dan 23 semakan aliran penumpang lulus.
+  - **Mercu tanda titik ambil (2 Dis 2026):** "lokasi saya" kini dipaparkan sebagai premis terkenal terdekat dalam 300 m (kedai serbaneka seperti 7-Eleven, KK Mart, 99 Speedmart; jika tiada, stesen minyak) beserta jarak dan nama jalan, contohnya "Dekat 7-Eleven Taman Langat Murni · 80 m · Jalan TM 3". Poskod kosong seperti "42700" tidak lagi dipaparkan. Teks ini menjadi nama titik ambil tempahan, jadi pemandu nampak mercu tanda itu dalam tawaran. Guna carian kategori sedia ada (`/api/geo/category`), tiada perubahan server atau pangkalan data.
+    - Teks "Tukar" diganti dengan **ikon lokasi semasa** (kembali ke lokasi GPS); tekan baris titik ambil untuk menukarnya.
+    - Kod: `web/src/utils/pickupLandmark.ts` (dengan ujian). Ujian dua pelayar: 24 semakan lulus.
 - **Kod:**
   - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
   - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)

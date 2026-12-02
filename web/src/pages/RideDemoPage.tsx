@@ -1,11 +1,12 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { Accessibility, ArrowLeft, MapPin, Zap, CalendarClock, CarFront, CheckCircle2, ChevronDown, Clock, History, Loader2, Luggage, Minus, Navigation, Plane, Plus, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
+import { Accessibility, ArrowLeft, LocateFixed, MapPin, Zap, CalendarClock, CarFront, CheckCircle2, ChevronDown, Clock, History, Loader2, Luggage, Minus, Navigation, Plane, Plus, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox, OfferStepper } from '@/components/rideDemo/Negotiation';
 import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/RideDemoParts';
 import { RideSearchScreen } from '@/components/rideDemo/RideSearchScreen';
-import { reverseGeocode } from '@/services/geocodingService';
+import { reverseGeocode, searchNearbyCategory } from '@/services/geocodingService';
+import { landmarkDistance, nearestLandmark, streetLabel, type Landmark } from '@/utils/pickupLandmark';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
@@ -133,6 +134,8 @@ export function RideDemoPage() {
   const [searchOpen, setSearchOpen] = useState<false | 'dest' | 'pickup'>(false);
   // the street address of "my location", for the pickup field
   const [hereName, setHereName] = useState<string | null>(null);
+  // the nearest well-known premises (7-Eleven, KK Mart, petrol station…), so the driver can find the passenger
+  const [landmark, setLandmark] = useState<Landmark | null>(null);
   const [quick, setQuick] = useState(false);
   const [pax, setPax] = useState(1);
   const [userPickedCat, setUserPickedCat] = useState(false);
@@ -169,16 +172,32 @@ export function RideDemoPage() {
   }, [canBookReal, phase]);
 
   const hereKey = fix ? `${fix.coordinates.lat.toFixed(3)},${fix.coordinates.lng.toFixed(3)}` : '';
+  const fixRef = useRef(fix);
+  fixRef.current = fix;
   useEffect(() => {
-    if (!hereKey) return;
-    const [lat, lng] = hereKey.split(',').map(Number);
+    const at = fixRef.current?.coordinates;
+    if (!hereKey || !at) return;
     const ctl = new AbortController();
-    void reverseGeocode({ lat, lng }, ctl.signal)
-      .then((p) => setHereName(p?.name ?? null))
-      .catch(() => undefined);
+    void (async () => {
+      const [rev, shops] = await Promise.all([reverseGeocode(at, ctl.signal).catch(() => null), searchNearbyCategory('convenience', at, ctl.signal).catch(() => [])]);
+      let lm = nearestLandmark(shops, at);
+      if (!lm) lm = nearestLandmark(await searchNearbyCategory('petrol', at, ctl.signal).catch(() => []), at);
+      if (ctl.signal.aborted) return;
+      setHereName(streetLabel(rev));
+      setLandmark(lm);
+    })();
     return () => ctl.abort();
   }, [hereKey]);
-  const myLocationName = hereName ?? t('Lokasi anda', 'Your location');
+  /** "my location" for the driver: nearest premises + street, never a bare postcode */
+  const myTitle = landmark ? t(`Dekat ${landmark.name}`, `Near ${landmark.name}`) : (hereName ?? t('Lokasi anda', 'Your location'));
+  const mySubtitle = landmark ? [landmarkDistance(landmark.meters), hereName].filter(Boolean).join(' · ') : null;
+  const myLocationName = landmark && hereName ? `${myTitle}, ${hereName}` : myTitle;
+  const useCurrentLocation = () => {
+    setPickupPlace(null);
+    setEditPickup(false);
+    request();
+    map.centerOn(here);
+  };
 
   // a suggestion that follows the party size, until the passenger picks a vehicle themselves
   useEffect(() => {
@@ -542,12 +561,19 @@ export function RideDemoPage() {
                   ) : (
                     <div className="flex items-center gap-2">
                       <span className="size-2.5 shrink-0 rounded-full bg-jade-500" />
-                      <span className="min-w-0 flex-1">
+                      <button type="button" onClick={() => (service === 'p2p' ? setSearchOpen('pickup') : setEditPickup(true))} aria-label={t('Tukar titik ambil', 'Change pickup point')} className="min-w-0 flex-1 text-left">
                         <span className="block text-[11px] text-ink-500">{t('Ambil di', 'Pick up at')}</span>
-                        <span className="block truncate font-semibold">{pickupPlace?.name ?? myLocationName}</span>
-                      </span>
-                      <button type="button" onClick={() => (service === 'p2p' ? setSearchOpen('pickup') : setEditPickup(true))} className="text-xs font-semibold text-jade-700 dark:text-jade-300">
-                        {t('Tukar', 'Change')}
+                        <span className="block truncate font-semibold">{pickupPlace?.name ?? myTitle}</span>
+                        {!pickupPlace && mySubtitle && <span className="block truncate text-xs text-ink-500">{mySubtitle}</span>}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={useCurrentLocation}
+                        aria-label={t('Guna lokasi semasa', 'Use current location')}
+                        aria-pressed={!pickupPlace}
+                        className={cn('grid size-10 shrink-0 place-items-center rounded-full', pickupPlace ? 'bg-jade-500 text-ink-950' : 'bg-jade-500/15 text-jade-700 dark:text-jade-300')}
+                      >
+                        <LocateFixed className="size-5" />
                       </button>
                     </div>
                   )}
