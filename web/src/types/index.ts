@@ -85,7 +85,7 @@ export interface SearchResponse {
   rewrittenTo?: string;
 }
 
-export type ExploreCategory = 'petrol' | 'rnr' | 'ev' | 'parking' | 'hospital' | 'food' | 'homestay' | 'car_rental';
+export type ExploreCategory = 'petrol' | 'rnr' | 'ev' | 'parking' | 'hospital' | 'food' | 'homestay' | 'car_rental' | 'convenience';
 
 /* ─── Routing ─────────────────────────────────────────────────────── */
 
