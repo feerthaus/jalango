@@ -36,7 +36,7 @@ const SEED: DemoSeed[] = [
   ['mid-valley', 'Mid Valley Megamall', 'Lingkaran Syed Putra, Kuala Lumpur', '59200', 'Kuala Lumpur', 3.1179, 101.6776, 'poi', 'shopping mall'],
   ['batu-caves', 'Batu Caves', 'Gombak, Selangor', '68100', 'Selangor', 3.2379, 101.684, 'poi', 'landmark'],
   ['sunway-pyramid', 'Sunway Pyramid', 'Bandar Sunway, Selangor', '47500', 'Selangor', 3.0733, 101.607, 'poi', 'shopping mall'],
-  ['klia', 'KLIA Terminal 1', 'Sepang, Selangor', '64000', 'Selangor', 2.7456, 101.7072, 'poi', 'airport'],
+  ['klia', 'KLIA Terminal 1', 'Sepang, Selangor', '64000', 'Selangor', 2.7527, 101.7055, 'poi', 'airport'],
   ['klia2', 'KLIA Terminal 2', 'Sepang, Selangor', '64000', 'Selangor', 2.7438, 101.6863, 'poi', 'airport'],
   ['genting', 'Genting Highlands', 'Bentong, Pahang', '69000', 'Pahang', 3.4236, 101.7932, 'place'],
   ['penang-bridge', 'Penang Bridge', 'Pulau Pinang', '11700', 'Pulau Pinang', 5.355, 100.3555, 'poi', 'bridge'],
