@@ -854,3 +854,20 @@ Import pertama Kuala Langat (23 Nov 2026): 494 POI live, 22 diluluskan admin, 13
   - data tidak dijual, tiada iklan dan tidak digunakan untuk latihan AI;
   - perkongsian (Supabase sahaja), tempoh simpanan dan cara pemadaman serta penarikan akses;
   - pematuhan *Google API Services User Data Policy* termasuk *Limited Use*.
+
+## Alat pertumbuhan: kongsi selepas perjalanan, kad amaran, panduan musim (2 Dis 2026)
+- **"Suka JalanGo? Kongsi dengan kawan"** pada kad "Anda telah sampai" (`components/share/ShareAfterTrip.tsx`, `utils/sharePrompt.ts`):
+  - ditanya hanya selepas perjalanan ke-2 yang sampai, paling kerap sekali setiap 14 hari;
+  - tidak ditanya lagi selepas pengguna kongsi atau tekan "Jangan tanya lagi";
+  - kiraan disimpan dalam telefon sahaja (`localStorage` `jalango:share-prompt`), tiada apa dihantar ke server;
+  - pautan dikongsi: `/home?utm_campaign=after_trip` (+ `utm_source=<platform>&utm_medium=share` seperti biasa).
+- **Kad gambar amaran** (1080×1350, untuk WhatsApp, Facebook, Instagram): butang **"Kongsi amaran"** pada kad laporan, dan **"Kongsi"** pada setiap kawasan amaran dalam kad Risiko laluan.
+  - Gambar dilukis dalam telefon (canvas, `components/share/shareCardImage.ts`); tiada muat naik. Logo JalanGo, jenis amaran, butiran (status banjir, keterangan, umur laporan, bilangan pengesahan / kejadian dan sumber), `jalango.my` dan penafian ("Laporan pengguna JalanGo, belum disahkan pihak berkuasa" / "Anggaran daripada sumber awam").
+  - "Kongsi gambar" (menu kongsi telefon dengan fail) bila disokong, "Simpan gambar", atau kongsi pautan sahaja. Pautan membuka lokasi di JalanGo: `/?tempat=lat,lng&utm_campaign=report-card-<jenis>` / `area-card-<jenis>`.
+  - **Semua jenis laporan boleh dikongsi, termasuk Polis dan Sekatan jalan raya (SJR)** (keputusan pemilik: memberi amaran kepada pemandu lain ialah tujuan JalanGo). Laporan polis/SJR tamat selepas 2 jam, dan kad menunjukkan umur laporan.
+  - Teks kad dalam `utils/shareCard.ts` (ujian `shareCard.test.ts`).
+- **Panduan musim** (halaman tanpa peta, BM/EN, dimuat bila dibuka):
+  - **`/cuti-sekolah`**: bandingkan laluan dan tol, elak tol/lebuh raya, laluan komuniti, kad Risiko laluan, amaran suara (polis, SJR, kemalangan, banjir, AWAS), lapor dan sahkan, "Sepanjang laluan", konvoi, kongsi lokasi live, simpan laluan, tip keselamatan.
+  - **`/banjir`**: laporan banjir boleh lalu / tak boleh lalu, laluan elak banjir, amaran MetMalaysia, cara bantu orang lain, kotak "Keselamatan dahulu" (jangan redah air banjir, data komuniti bukan amaran rasmi, 999, pautan Public InfoBanjir dan MetMalaysia).
+  - Kandungan dalam `web/src/lib/guides.ts`; teks Melayu dijana ke dalam `cuti-sekolah.html` dan `banjir.html` semasa build (boleh dibaca tanpa JavaScript), tajuk/penerangan dalam `PAGE_TEXT`, dalam sitemap, dan dipautkan dari footer `/home`. Butang "Kongsi panduan ini" menambah `utm_campaign=<slug>`.
+- Tiada perubahan pangkalan data atau server; tiada data baru dikumpul, jadi Dasar Privasi tidak berubah.

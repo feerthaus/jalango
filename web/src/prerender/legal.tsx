@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { GuideArticle } from '@/components/guides/GuideArticle';
+import { GUIDES, type GuideSlug } from '@/lib/guides';
 import { LEGAL } from '@/lib/legal';
 import type { Lang, LegalSection } from '@/pages/legal/LegalPage';
 import { PRIVACY_CONTENT, PRIVACY_TITLE } from '@/pages/legal/PrivacyPage';
@@ -40,5 +42,14 @@ export function legalMarkup(which: 'privacy' | 'terms'): string {
     <MemoryRouter>
       <StaticLegal {...props} />
     </MemoryRouter>,
+  );
+}
+
+/** A guide (/cuti-sekolah, /banjir) in Malay, the site's language, for its static HTML. */
+export function guideMarkup(slug: GuideSlug): string {
+  return renderToStaticMarkup(
+    <main className="mx-auto max-w-3xl px-5 pb-16 pt-8">
+      <GuideArticle guide={GUIDES[slug]} lang="ms" />
+    </main>,
   );
 }

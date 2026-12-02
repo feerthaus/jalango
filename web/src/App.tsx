@@ -20,6 +20,9 @@ const router = createBrowserRouter([
   { path: '/home', element: <HomePage />, errorElement: <ErrorBoundary /> },
   { path: '/privacy', element: <PrivacyPage />, errorElement: <ErrorBoundary /> },
   { path: '/terms', element: <TermsPage />, errorElement: <ErrorBoundary /> },
+  // Seasonal guides (search engines, Facebook groups)
+  { path: '/cuti-sekolah', lazy: page(() => import('@/pages/guides/GuidePage'), 'CutiSekolahPage'), errorElement: <ErrorBoundary /> },
+  { path: '/banjir', lazy: page(() => import('@/pages/guides/GuidePage'), 'BanjirPage'), errorElement: <ErrorBoundary /> },
   { path: '/admin', lazy: page(() => import('@/pages/AdminPage'), 'AdminPage'), errorElement: <ErrorBoundary /> },
   { path: '/live/:token', lazy: page(() => import('@/pages/LiveViewPage'), 'LiveViewPage'), errorElement: <ErrorBoundary /> },
   // Ride-hailing prototype for investors: demo only, nothing is booked or stored

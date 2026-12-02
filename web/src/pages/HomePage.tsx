@@ -313,6 +313,12 @@ export function HomePage() {
             <Link to="/business" className="hover:text-jade-600">
               {t('Bisnes', 'Business')}
             </Link>
+            <Link to="/cuti-sekolah" className="hover:text-jade-600">
+              {t('Panduan cuti sekolah', 'School holiday guide')}
+            </Link>
+            <Link to="/banjir" className="hover:text-jade-600">
+              {t('Panduan banjir', 'Flood guide')}
+            </Link>
             <Link to="/privacy" className="hover:text-jade-600">
               {t('Privasi', 'Privacy')}
             </Link>

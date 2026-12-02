@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { FlagButton } from '@/components/moderation/FlagButton';
+import { ShareCardButton } from '@/components/share/ShareCardButton';
+import { SITE_URL } from '@/lib/site';
+import { reportCard } from '@/utils/shareCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
 import { useReports } from '@/contexts/ReportsContext';
@@ -24,6 +27,7 @@ export function ReportDetailCard({ report, onClose }: { report: TrafficReport; o
   const Icon = meta.icon;
   const mine = Boolean(user) && report.is_mine;
   const myVote = myVotes[report.id];
+  const card = reportCard(report, lang, SITE_URL);
   const distance = fix ? haversineMeters(fix.coordinates, { lat: report.latitude, lng: report.longitude }) : null;
 
   const act = async (kind: ConfirmationType | 'delete') => {
@@ -87,6 +91,11 @@ export function ReportDetailCard({ report, onClose }: { report: TrafficReport; o
         <span>{t('Laporan komuniti pengguna JalanGo — tidak disahkan oleh pihak berkuasa.', 'Community report from JalanGo users — not verified by authorities.')}</span>
         <FlagButton type="report" id={report.id} isMine={report.is_mine} />
       </p>
+      {card && (
+        <div className="mt-2">
+          <ShareCardButton spec={card} />
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">

@@ -18,6 +18,7 @@ import { isIOSOtherBrowser, useWakeLock } from '@/hooks/useWakeLock';
 import { useVoiceGuidance } from '@/hooks/useVoiceGuidance';
 import { ResumeToast } from './ResumeToast';
 import { TripSheet } from './TripSheet';
+import { ShareAfterTrip } from '@/components/share/ShareAfterTrip';
 import { RouteAlerts } from './RouteAlerts';
 import { OncomingBanner } from './OncomingBanner';
 import { useOncomingAlerts } from '@/hooks/useOncomingAlerts';
@@ -79,6 +80,7 @@ export function NavigationHud() {
               <RateTrip trip={finishedTrip} compact />
             </div>
           )}
+          <ShareAfterTrip />
           {nextStop && (
             <Button className="mt-4 w-full py-3" onClick={itinerary.goNext}>
               {lang === 'ms' ? 'Seterusnya' : 'Next'}: {nextStop.place.name.slice(0, 26)}

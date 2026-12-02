@@ -8,6 +8,9 @@ import { STATE_NAMES } from '@/utils/malaysiaState';
 import type { RouteRiskState } from '@/hooks/useRouteRisk';
 import { AREA_KIND_LABEL, areaTitle } from '@/lib/areaAlertKinds';
 import { AreaAlertVote } from '@/components/areaAlerts/AreaAlertVote';
+import { ShareCardButton } from '@/components/share/ShareCardButton';
+import { SITE_URL } from '@/lib/site';
+import { areaCard } from '@/utils/shareCard';
 
 const TONE = {
   clear: 'bg-jade-500/10 text-jade-800 dark:text-jade-200',
@@ -114,7 +117,10 @@ export function RouteRiskCard({ state, className }: { state: RouteRiskState; cla
                   {' · '}
                   {area.source_date}
                 </p>
-                <AreaAlertVote alert={area} compact />
+                <div className="flex flex-wrap items-center gap-2">
+                  <AreaAlertVote alert={area} compact />
+                  <ShareCardButton spec={areaCard(area, lang, SITE_URL)} label={t('Kongsi', 'Share')} className="inline-flex items-center gap-1 rounded-lg bg-black/5 px-2 py-1 text-[11px] font-semibold dark:bg-white/10" />
+                </div>
               </div>
             </div>
           ))}
