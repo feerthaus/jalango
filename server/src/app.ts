@@ -14,6 +14,7 @@ import { probesRouter } from './routes/probes.js';
 import { accountRouter, feedbackRouter } from './routes/account.js';
 import { poiRouter } from './routes/poi.js';
 import { mediaRouter } from './routes/media.js';
+import { rideRouter } from './routes/ride.js';
 
 export function createApp() {
   const app = express();
@@ -47,6 +48,8 @@ export function createApp() {
   // Public photos (approved only), streamed from private storage: a page of listings loads a few dozen
   app.use('/api/media', rateLimit({ name: 'media', windowMs: 60_000, max: 240 }), mediaRouter);
   app.use('/api/transit', rateLimit({ name: 'transit', windowMs: 60_000, max: 30 }), transitRouter);
+  // Ride demo price quotes (signed in; each one routes the trip on the server)
+  app.use('/api/ride', rateLimit({ name: 'ride', windowMs: 60_000, max: 20 }), rideRouter);
   app.use('/api/directions', rateLimit({ name: 'directions', windowMs: 60_000, max: 60 }), directionsRouter);
   app.use('/api/probes', rateLimit({ name: 'probes', windowMs: 60_000, max: 12 }), probesRouter);
   app.use('/api/account', rateLimit({ name: 'account', windowMs: 10 * 60_000, max: 5 }), accountRouter);

@@ -2,6 +2,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import { CalendarClock, CheckCircle2, History, Loader2, Luggage, MapPin, Navigation, Plane, Power, ShieldCheck, Star, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { FareBreakdown, NegotiationBox } from '@/components/rideDemo/Negotiation';
 import { DemoHeader } from '@/components/rideDemo/RideDemoParts';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,17 +21,24 @@ import {
   declineOffer,
   driverHistory,
   driverTripV2,
+  fareAccept,
+  fareCounter,
+  fareReject,
   fetchCategories,
   myDriverV2,
-  myOffers,
+  myOffersV2,
+  negotiation,
   pingDriver,
+  RideDemoError,
   setDriverV2,
   startWithPin,
   type DriverProfileV2,
   type DriverTripV2,
   type HistoryRow,
-  type Offer,
+  type Negotiation,
+  type OfferV2,
 } from '@/services/rideDemoService';
+import { hintMessage } from '@/utils/negotiation';
 import type { Coordinates } from '@/types';
 import { formatDistance } from '@/utils/geo';
 import type { ServiceType, VehicleCategory } from '@/utils/rideDemo';
@@ -59,7 +67,9 @@ export function DriverDemoPage() {
 
   const [categories, setCategories] = useState<VehicleCategory[]>([]);
   const [profile, setProfile] = useState<DriverProfileV2>({ online: false, vehicle: 'Perodua Bezza · Putih', plate: 'DEMO 1234', category_code: 'sedan', operator_name: null });
-  const [offers, setOffers] = useState<Offer[]>([]);
+  const [offers, setOffers] = useState<OfferV2[]>([]);
+  // the negotiation of the offer on screen, or of the current trip (agreed fare)
+  const [neg, setNeg] = useState<Negotiation | null>(null);
   const [trip, setTrip] = useState<DriverTripV2 | null>(null);
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
@@ -100,15 +110,21 @@ export function DriverDemoPage() {
     if (!profile.online) return;
     const current = await driverTripV2().catch(() => null);
     setTrip(current);
-    if (current) return setOffers([]);
-    const list = await myOffers().catch(() => [] as Offer[]);
-    // a new offer: sound + vibration (the screen must be open; no push yet)
-    if (list.some((o) => !seenOffers.current.has(o.id))) {
+    if (current) {
+      setOffers([]);
+      setNeg(await negotiation(current.id).catch(() => null));
+      return;
+    }
+    const list = await myOffersV2().catch(() => [] as OfferV2[]);
+    // a new offer, or the passenger answered: sound + vibration (the screen must be open; no push yet)
+    const key = (o: OfferV2) => `${o.id}:${o.offer_by === 'passenger' ? (o.offer_id ?? '') : ''}`;
+    if (list.some((o) => (!o.negotiation || o.offer_by === 'passenger') && !seenOffers.current.has(key(o)))) {
       chime();
       vibrate([300, 120, 300]);
     }
-    list.forEach((o) => seenOffers.current.add(o.id));
+    list.forEach((o) => seenOffers.current.add(key(o)));
     setOffers(list);
+    setNeg(list[0]?.negotiation ? await negotiation(list[0].id).catch(() => null) : null);
   }, [profile.online]);
   useEffect(() => {
     if (!profile.online) return;
@@ -162,7 +178,8 @@ export function DriverDemoPage() {
       else setError(failMsg);
       await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      const m = hintMessage(e instanceof RideDemoError ? e.hint : null);
+      setError(m ? t(m) : (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -244,15 +261,20 @@ export function DriverDemoPage() {
 
               {profile.online && offer && (
                 <div className="space-y-2 rounded-2xl bg-jade-500/15 p-3 ring-2 ring-jade-500">
-                  <p className="flex items-center justify-between text-sm font-black">
-                    <span>{t('Tawaran baharu', 'New offer')}</span>
-                    <span className="tabular-nums">{offerLeft}s</span>
-                  </p>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-ink-500/20">
-                    <div className="h-full bg-jade-500 transition-all" style={{ width: `${(offerLeft / 20) * 100}%` }} />
-                  </div>
+                  {!offer.negotiation && (
+                    <>
+                      <p className="flex items-center justify-between text-sm font-black">
+                        <span>{t('Tawaran baharu', 'New offer')}</span>
+                        <span className="tabular-nums">{offerLeft}s</span>
+                      </p>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-ink-500/20">
+                        <div className="h-full bg-jade-500 transition-all" style={{ width: `${(offerLeft / 20) * 100}%` }} />
+                      </div>
+                    </>
+                  )}
                   <p className="text-sm font-bold">
-                    {t(...SERVICE[offer.service_type])} · {catName(offer.category_code)} · {rm(mid(offer.fare_min, offer.fare_max))}
+                    {t(...SERVICE[offer.service_type])} · {catName(offer.category_code)}
+                    {offer.negotiation ? '' : ` · ${rm(mid(offer.fare_min, offer.fare_max))}`}
                   </p>
                   <p className="text-xs text-ink-600 dark:text-ink-300">
                     {t(`Ambil ${formatDistance(offer.distance_m)} dari anda`, `Pickup ${formatDistance(offer.distance_m)} away`)}
@@ -280,14 +302,30 @@ export function DriverDemoPage() {
                       )}
                     </p>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" disabled={busy} onClick={() => void act(() => declineOffer(offer.id), t('Tawaran sudah tamat.', 'The offer has expired.'))} className="rounded-xl bg-ink-500/15 py-2.5 text-sm font-semibold">
-                      {t('Tolak', 'Decline')}
-                    </button>
-                    <button type="button" disabled={busy || offerLeft === 0} onClick={() => void act(() => acceptOffer(offer.id), t('Tawaran sudah tamat atau diambil.', 'The offer expired or was taken.'))} className="rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
-                      {t('Terima', 'Accept')}
-                    </button>
-                  </div>
+                  {offer.negotiation ? (
+                    neg?.current ? (
+                      <NegotiationBox
+                        n={neg}
+                        busy={busy}
+                        onAccept={(id) => void act(() => fareAccept(offer.id, id), t('Tawaran sudah tamat.', 'The offer has expired.'))}
+                        onCounter={(id, amount) => void act(() => fareCounter(offer.id, id, amount).then(() => true), t('Tawaran sudah tamat.', 'The offer has expired.'))}
+                        onReject={(id) => void act(() => fareReject(offer.id, id), t('Tawaran sudah tamat.', 'The offer has expired.'))}
+                      />
+                    ) : (
+                      <p className="flex items-center gap-2 text-sm text-ink-500">
+                        <Loader2 className="size-4 animate-spin" /> {t('Memuatkan rundingan…', 'Loading the negotiation…')}
+                      </p>
+                    )
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" disabled={busy} onClick={() => void act(() => declineOffer(offer.id), t('Tawaran sudah tamat.', 'The offer has expired.'))} className="rounded-xl bg-ink-500/15 py-2.5 text-sm font-semibold">
+                        {t('Tolak', 'Decline')}
+                      </button>
+                      <button type="button" disabled={busy || offerLeft === 0} onClick={() => void act(() => acceptOffer(offer.id), t('Tawaran sudah tamat atau diambil.', 'The offer expired or was taken.'))} className="rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
+                        {t('Terima', 'Accept')}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               {profile.online && !offer && (
@@ -323,6 +361,7 @@ export function DriverDemoPage() {
                   <Navigation className="size-4" /> {trip.status === 'in_trip' ? t('Navigasi ke destinasi (JalanGo)', 'Navigate to the destination (JalanGo)') : t(`Navigasi ke ${trip.pickup_name ?? 'penumpang'} (JalanGo)`, `Navigate to ${trip.pickup_name ?? 'the passenger'} (JalanGo)`)}
                 </a>
               )}
+              {neg?.agreed_fare != null && <FareBreakdown n={neg} perspective="driver" />}
               {trip.dest_name && !trip.stops.length && (
                 <p className="flex items-center gap-1.5 text-sm">
                   <MapPin className="size-4 text-red-500" /> {trip.dest_name}
@@ -344,7 +383,7 @@ export function DriverDemoPage() {
               {trip.status === 'accepted' && (
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'requested'), t('Tak dapat lepaskan.', 'Couldn’t release it.'))} className="rounded-xl bg-ink-500/10 py-2.5 text-sm font-semibold">
-                    {t('Lepaskan', 'Release')}
+                    {neg?.agreed_fare != null ? t('Batal', 'Cancel') : t('Lepaskan', 'Release')}
                   </button>
                   <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'arrived'), t('Tak dapat kemas kini.', 'Couldn’t update.'))} className="rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
                     {t('Saya sudah tiba', 'I have arrived')}

@@ -64,6 +64,12 @@ describe('API regression', () => {
     expect(r.body.routes[0]).toMatchObject({ distanceMeters: 1000, durationSeconds: 120, source: 'mapbox' });
   });
 
+  it('POST /api/ride/quote is refused without a server booking setup (never routes for free)', async () => {
+    const r = await fetch(`${base}/api/ride/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ service_type: 'p2p', pickup: { lat: 3.1, lng: 101.6 }, dest: { lat: 3.2, lng: 101.7 } }) });
+    expect([401, 503]).toContain(r.status);
+    expect((await r.json()).error).toMatchObject({ code: expect.any(String) });
+  });
+
   it('bad input keeps the 400 error shape', async () => {
     const r = await get('/api/directions?from=nope&to=101.7,3.2');
     expect(r.status).toBe(400);
