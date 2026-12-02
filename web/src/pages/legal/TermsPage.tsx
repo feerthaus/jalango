@@ -230,8 +230,10 @@ const en: LegalSection[] = [
   },
 ];
 
-const content: Record<Lang, LegalSection[]> = { ms, en };
+/** Both languages; also rendered into the static terms.html at build time. */
+export const TERMS_CONTENT: Record<Lang, LegalSection[]> = { ms, en };
+export const TERMS_TITLE: Record<Lang, string> = { ms: 'Terma Penggunaan', en: 'Terms of Use' };
 
 export function TermsPage() {
-  return <LegalPage title={{ ms: 'Terma Penggunaan', en: 'Terms of Use' }} content={content} />;
+  return <LegalPage title={TERMS_TITLE} content={TERMS_CONTENT} />;
 }

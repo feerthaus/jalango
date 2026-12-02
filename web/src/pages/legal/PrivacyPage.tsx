@@ -42,6 +42,34 @@ const ms: LegalSection[] = [
     ),
   },
   {
+    title: 'Data daripada Google (Log masuk dengan Google)',
+    body: (
+      <>
+        <p>Log masuk dengan Google adalah pilihan. Jika anda memilihnya, Google berkongsi dengan JalanGo hanya maklumat asas akaun yang anda benarkan:</p>
+        <Ul>
+          <li>
+            <strong>Yang kami terima:</strong> nama, alamat email, gambar profil dan ID akaun Google (pengecam unik). Kami tidak meminta akses kepada Gmail, Kenalan, Kalendar, Drive, lokasi Google atau data Google lain.
+          </li>
+          <li>
+            <strong>Tujuan:</strong> semata-mata untuk mencipta dan mengenal pasti akaun JalanGo anda, membolehkan anda log masuk, dan memaparkan nama serta gambar profil anda kepada anda sendiri (dan nama paparan pada sumbangan komuniti yang anda pilih untuk kongsi). Email digunakan untuk urusan akaun dan menjawab permintaan anda.
+          </li>
+          <li>
+            <strong>Tidak dijual, tiada iklan:</strong> data Google anda tidak dijual, tidak digunakan untuk iklan atau profil pengiklanan, dan tidak digunakan untuk melatih model AI.
+          </li>
+          <li>
+            <strong>Perkongsian:</strong> data ini disimpan oleh Supabase (penyedia pangkalan data dan log masuk kami) bagi pihak kami, dan tidak dikongsi dengan pihak lain kecuali jika dikehendaki oleh undang-undang.
+          </li>
+          <li>
+            <strong>Simpanan dan pemadaman:</strong> disimpan selagi akaun anda wujud. Anda boleh memadam akaun di Profil → Padam akaun; data akaun anda dipadam serta-merta. Anda juga boleh menarik balik akses JalanGo di tetapan Akaun Google anda (Keselamatan → Apl pihak ketiga).
+          </li>
+          <li>
+            Penggunaan maklumat yang diterima daripada API Google oleh JalanGo mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy" className="font-semibold text-jade-700 underline dark:text-jade-400">Dasar Data Pengguna Perkhidmatan API Google</a>, termasuk keperluan Penggunaan Terhad (Limited Use).
+          </li>
+        </Ul>
+      </>
+    ),
+  },
+  {
     title: 'Tujuan penggunaan',
     body: (
       <Ul>
@@ -178,6 +206,35 @@ const en: LegalSection[] = [
     ),
   },
   {
+    title: 'Data from Google (Sign in with Google)',
+    body: (
+      <>
+        <p>Signing in with Google is optional. If you choose it, Google shares with JalanGo only the basic account information you allow:</p>
+        <Ul>
+          <li>
+            <strong>What we receive:</strong> your name, email address, profile picture and Google account ID (a unique identifier). We do not request access to Gmail, Contacts, Calendar, Drive, Google location or any other Google data.
+          </li>
+          <li>
+            <strong>Why:</strong> only to create and identify your JalanGo account, let you sign in, and show your name and profile picture to you (and the display name on community contributions you choose to share). Your email is used for account matters and to answer your requests.
+          </li>
+          <li>
+            <strong>Never sold, no ads:</strong> your Google data is not sold, not used for advertising or ad profiles, and not used to train AI models.
+          </li>
+          <li>
+            <strong>Sharing:</strong> it is stored by Supabase (our database and sign-in provider) on our behalf, and is not shared with anyone else unless the law requires it.
+          </li>
+          <li>
+            <strong>Retention and deletion:</strong> kept while your account exists. You can delete your account in Profile → Delete account; your account data is deleted right away. You can also remove JalanGo’s access in your Google Account settings (Security → Third-party apps).
+          </li>
+          <li>
+            JalanGo’s use of information received from Google APIs adheres to the{' '}
+            <a href="https://developers.google.com/terms/api-services-user-data-policy" className="font-semibold text-jade-700 underline dark:text-jade-400">Google API Services User Data Policy</a>, including the Limited Use requirements.
+          </li>
+        </Ul>
+      </>
+    ),
+  },
+  {
     title: 'How we use it',
     body: (
       <Ul>
@@ -272,8 +329,10 @@ const en: LegalSection[] = [
   },
 ];
 
-const content: Record<Lang, LegalSection[]> = { ms, en };
+/** Both languages; also rendered into the static privacy.html at build time. */
+export const PRIVACY_CONTENT: Record<Lang, LegalSection[]> = { ms, en };
+export const PRIVACY_TITLE: Record<Lang, string> = { ms: 'Dasar Privasi', en: 'Privacy Policy' };
 
 export function PrivacyPage() {
-  return <LegalPage title={{ ms: 'Dasar Privasi', en: 'Privacy Policy' }} content={content} />;
+  return <LegalPage title={PRIVACY_TITLE} content={PRIVACY_CONTENT} />;
 }
