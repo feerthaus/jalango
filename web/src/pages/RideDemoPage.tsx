@@ -1,9 +1,11 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { Accessibility, ArrowLeft, CalendarClock, CarFront, CheckCircle2, ChevronDown, Clock, History, Loader2, Luggage, Minus, Navigation, Plane, Plus, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
+import { Accessibility, ArrowLeft, MapPin, Zap, CalendarClock, CarFront, CheckCircle2, ChevronDown, Clock, History, Loader2, Luggage, Minus, Navigation, Plane, Plus, Route as RouteIcon, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox, OfferStepper } from '@/components/rideDemo/Negotiation';
 import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/RideDemoParts';
+import { RideSearchScreen } from '@/components/rideDemo/RideSearchScreen';
+import { reverseGeocode } from '@/services/geocodingService';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
@@ -32,7 +34,6 @@ import {
   type TripV2,
 } from '@/services/rideDemoService';
 import { fetchRoutes } from '@/services/routingService';
-import type { Place } from '@/types';
 import type { Coordinates, Route } from '@/types';
 import { formatDuration } from '@/utils/format';
 import { formatDistance, haversineMeters } from '@/utils/geo';
@@ -129,7 +130,9 @@ export function RideDemoPage() {
   const [pickupPlace, setPickupPlace] = useState<TourStop | null>(null);
   const [editPickup, setEditPickup] = useState(false);
   const [recents, setRecents] = useState<string[]>([]);
-  const [prefill, setPrefill] = useState('');
+  const [searchOpen, setSearchOpen] = useState<false | 'dest' | 'pickup'>(false);
+  // the street address of "my location", for the pickup field
+  const [hereName, setHereName] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
   const [pax, setPax] = useState(1);
   const [userPickedCat, setUserPickedCat] = useState(false);
@@ -165,6 +168,18 @@ export function RideDemoPage() {
       .catch(() => undefined);
   }, [canBookReal, phase]);
 
+  const hereKey = fix ? `${fix.coordinates.lat.toFixed(3)},${fix.coordinates.lng.toFixed(3)}` : '';
+  useEffect(() => {
+    if (!hereKey) return;
+    const [lat, lng] = hereKey.split(',').map(Number);
+    const ctl = new AbortController();
+    void reverseGeocode({ lat, lng }, ctl.signal)
+      .then((p) => setHereName(p?.name ?? null))
+      .catch(() => undefined);
+    return () => ctl.abort();
+  }, [hereKey]);
+  const myLocationName = hereName ?? t('Lokasi anda', 'Your location');
+
   // a suggestion that follows the party size, until the passenger picks a vehicle themselves
   useEffect(() => {
     if (phase !== 'quote' || userPickedCat) return;
@@ -190,7 +205,7 @@ export function RideDemoPage() {
   const buildLeg = (o: Plan = {}): Leg | null => {
     const service = o.service ?? svcState;
     const place = o.place !== undefined ? o.place : placeState;
-    const me = pickupPlace ? { pickup: { lat: pickupPlace.lat, lng: pickupPlace.lng }, pickupName: pickupPlace.name } : { pickup: here, pickupName: t('Lokasi anda', 'Your location') };
+    const me = pickupPlace ? { pickup: { lat: pickupPlace.lat, lng: pickupPlace.lng }, pickupName: pickupPlace.name } : { pickup: here, pickupName: myLocationName };
     if (service === 'airport') {
       const a = AIRPORTS.find((x) => x.code === (o.airport ?? airport))!;
       const toAirport = o.toAirport ?? toAirportState;
@@ -403,13 +418,12 @@ export function RideDemoPage() {
   };
 
   /** "Ke mana?": one destination; airports are spotted and switch to an airport transfer. */
-  const quickPick = (p: Place) => {
-    const dest = { name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng };
-    const origin = pickupPlace ?? { name: t('Lokasi anda', 'Your location'), lat: here.lat, lng: here.lng };
+  const quickPick = (dest: TourStop) => {
+    const origin = pickupPlace ?? { name: myLocationName, lat: here.lat, lng: here.lng };
+    setSearchOpen(false);
     const toAir = airportAt(dest);
     const fromAir = toAir ? null : airportAt(origin);
     setQuick(true);
-    setPrefill('');
     if (toAir || fromAir) {
       // the terminal's own (routable) point is used, not the search result's
       const o: Plan = { service: 'airport', airport: (toAir ?? fromAir)!.code, toAirport: Boolean(toAir), place: toAir ? origin : dest };
@@ -530,9 +544,9 @@ export function RideDemoPage() {
                       <span className="size-2.5 shrink-0 rounded-full bg-jade-500" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[11px] text-ink-500">{t('Ambil di', 'Pick up at')}</span>
-                        <span className="block truncate font-semibold">{pickupPlace?.name ?? t('Lokasi anda', 'Your location')}</span>
+                        <span className="block truncate font-semibold">{pickupPlace?.name ?? myLocationName}</span>
                       </span>
-                      <button type="button" onClick={() => setEditPickup(true)} className="text-xs font-semibold text-jade-700 dark:text-jade-300">
+                      <button type="button" onClick={() => (service === 'p2p' ? setSearchOpen('pickup') : setEditPickup(true))} className="text-xs font-semibold text-jade-700 dark:text-jade-300">
                         {t('Tukar', 'Change')}
                       </button>
                     </div>
@@ -543,19 +557,13 @@ export function RideDemoPage() {
 
               {service === 'p2p' && (
                 <>
-                  <PlaceSearchBox key={prefill} initialQuery={prefill} large placeholder={t('Ke mana?', 'Where to?')} onPick={quickPick} />
-                  {recents.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-[11px] font-semibold text-ink-500">{t('Terkini', 'Recent')}</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {recents.map((n) => (
-                          <button key={n} type="button" onClick={() => setPrefill(n)} className="flex max-w-full items-center gap-1 rounded-full bg-ink-500/10 px-2.5 py-1 text-xs font-semibold">
-                            <History className="size-3 shrink-0" /> <span className="truncate">{n}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <button type="button" onClick={() => setSearchOpen('dest')} className="flex w-full items-center gap-3 rounded-2xl bg-ink-50 px-4 py-3.5 text-left ring-1 ring-ink-900/10 dark:bg-ink-800/60 dark:ring-white/10">
+                    <MapPin className="size-5 text-red-500" fill="currentColor" stroke="white" />
+                    <span className="flex-1 text-base font-semibold text-ink-500">{t('Ke mana?', 'Where to?')}</span>
+                    <span className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-jade-700 shadow-sm dark:bg-ink-700 dark:text-jade-300">
+                      <Zap className="size-3" /> {when ? t('Nanti', 'Later') : t('Sekarang', 'Now')}
+                    </span>
+                  </button>
                   <div className="space-y-1">
                     <p className="text-[11px] font-semibold text-ink-500">{t('Servis lain', 'Other services')}</p>
                     <div className="grid grid-cols-3 gap-1.5">
@@ -579,7 +587,7 @@ export function RideDemoPage() {
                       {t('Ke airport', 'To the airport')}
                     </button>
                   </div>
-                  <select value={airport} onChange={(e) => setAirport(e.target.value)} aria-label={t('Lapangan terbang', 'Airport')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
+                  <select value={airport} onChange={(e) => setAirport(e.target.value)} aria-label={t('Lapangan terbang', 'Airport')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
                     {AIRPORTS.map((a) => (
                       <option key={a.code} value={a.code}>
                         {a.name}
@@ -611,7 +619,7 @@ export function RideDemoPage() {
                   {service === 'hourly' && (
                     <label className="flex items-center gap-2 text-sm font-semibold">
                       <Clock className="size-4" /> {t('Berapa jam?', 'How many hours?')}
-                      <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
+                      <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
                         {[2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
                           <option key={h} value={h}>
                             {t(`${h} jam`, `${h} hours`)}
@@ -668,7 +676,7 @@ export function RideDemoPage() {
                       </p>
                       <label className="flex items-center gap-2 text-xs">
                         <span className="w-28 shrink-0">{t('No. penerbangan', 'Flight no.')}</span>
-                        <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123 (pilihan)', 'e.g. MH123 (optional)')} className="min-w-0 flex-1 rounded-xl bg-ink-50 px-3 py-1.5 text-sm uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
+                        <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123 (pilihan)', 'e.g. MH123 (optional)')} className="min-w-0 flex-1 rounded-xl bg-ink-50 px-3 py-1.5 text-base uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
                       </label>
                     </div>
                   )}
@@ -785,7 +793,7 @@ export function RideDemoPage() {
                           value={when}
                           onChange={(e) => setWhen(e.target.value)}
                           aria-label={t('Masa ambil', 'Pickup time')}
-                          className="min-w-0 flex-1 rounded-xl bg-ink-50 px-2 py-1.5 text-xs ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
+                          className="min-w-0 flex-1 rounded-xl bg-ink-50 px-2 py-1.5 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
                         />
                         <button
                           type="button"
@@ -952,6 +960,28 @@ export function RideDemoPage() {
         </div>
       </section>
 
+      {searchOpen && (
+        <RideSearchScreen
+          startOn={searchOpen}
+          pickupLabel={pickupPlace?.name ?? myLocationName}
+          pickupIsMine={!pickupPlace}
+          when={when}
+          onWhen={setWhen}
+          recents={recents}
+          onClose={() => setSearchOpen(false)}
+          onPickDest={quickPick}
+          onPickPickup={setPickupPlace}
+          onUseMyLocation={() => setPickupPlace(null)}
+          onMultiStop={() => {
+            setSearchOpen(false);
+            pickService('multi');
+          }}
+          onHourly={() => {
+            setSearchOpen(false);
+            pickService('hourly');
+          }}
+        />
+      )}
       {showHistory && <HistorySheet onClose={() => setShowHistory(false)} categories={cats} />}
     </div>
   );
