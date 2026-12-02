@@ -70,6 +70,7 @@ const HINTS: Record<string, Msg> = {
   rate_limited: { ms: 'Terlalu banyak cubaan. Cuba sebentar lagi.', en: 'Too many attempts. Try again shortly.' },
   fare_locked: { ms: 'Harga yang dipersetujui sudah dikunci.', en: 'The agreed fare is locked.' },
   outside_zone: { ms: 'Buat masa ini, penumpang hanya boleh diambil di KLIA, KLIA2, Cyberjaya dan Putrajaya (rintis). Destinasi boleh di mana-mana.', en: 'For now, pickups are only at KLIA, KLIA2, Cyberjaya and Putrajaya (pilot). You can go anywhere.' },
+  too_early: { ms: 'Tunggu 5 minit di titik ambil dahulu.', en: 'Wait 5 minutes at the pickup first.' },
   not_approved: { ms: 'Hanya pemandu rintis yang diluluskan boleh online. Daftar di jalango.my/pemandu.', en: 'Only approved pilot drivers can go online. Apply at jalango.my/pemandu.' },
 };
 export function hintMessage(hint: string | null | undefined): Msg | null {
