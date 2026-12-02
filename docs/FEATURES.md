@@ -386,6 +386,12 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
   - **Cadangan:** kenderaan terkecil yang muat untuk bilangan penumpang dan beg (tanda "Disyorkan"); pilihan pengguna sendiri dikekalkan. Bilangan penumpang tidak disimpan.
   - Rundingan harga, PIN, tempahan berjadual dan semua servis Tourist Mobility tidak berubah. Halaman pemandu tidak berubah.
   - Kod: `web/src/utils/ridePlanner.ts` (dengan ujian). Ujian dua pelayar: 24 semakan aliran penumpang lulus.
+  - **Skrin carian penuh (2 Dis 2026):** tekan "Ke mana?" untuk membuka skrin carian penuh dengan identiti JalanGo (jade, BM, label DEMO):
+    - **Sekarang / Nanti** di atas; "Nanti" membuka pilihan masa ambil.
+    - Titik ambil (alamat lokasi anda, melalui carian alamat sedia ada) dan destinasi bertindan; titik ambil boleh ditukar terus di situ, dengan "Guna lokasi saya".
+    - Tab **Terkini** (sejarah tempahan sendiri) dan **Lapangan terbang** (10 lapangan terbang, satu sentuhan, terus ke perjalanan airport).
+    - Butang **+** dan "Perlu bantuan?" ke Banyak hentian dan Sewa ikut jam.
+    - Kod: `web/src/components/rideDemo/RideSearchScreen.tsx`. Ujian dua pelayar: 15 semakan skrin carian dan 23 semakan aliran penumpang lulus.
 - **Kod:**
   - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
   - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)
