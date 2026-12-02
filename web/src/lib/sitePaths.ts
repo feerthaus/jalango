@@ -26,6 +26,14 @@ export const SITEMAP_PATHS: { path: string; priority: string; changefreq: 'daily
   { path: '/terms', priority: '0.3', changefreq: 'monthly' },
 ];
 
+/** The registered business behind JalanGo (SSM, Registration of Businesses Act 1956). Public information. */
+export const OPERATOR = {
+  name: 'Circuit Tree Labs Services',
+  /** new format (old format) */
+  registration: '202603106227 (JM1043289-W)',
+  address: 'A-2-3AB, Ostia Bangi Business Avenue, 43650 Bandar Baru Bangi, Selangor',
+} as const;
+
 /** "/": the app's own title (search results show it for jalango.my). */
 export const HOME_TITLE = 'JalanGo: navigasi untuk jalan Malaysia';
 export const DEFAULT_DESCRIPTION = 'JalanGo: navigasi untuk jalan Malaysia. Panduan suara BM, laporan trafik, laluan elak jem dari komuniti dan harga minyak. Percuma.';
@@ -113,7 +121,7 @@ export function pageHtml(indexHtml: string, site: string, path: string, title: s
  * Structured data for search engines: the site (name, address) and the
  * organisation behind it (name, logo), so Google can show the JalanGo brand.
  */
-export function siteJsonLd(site: string): string {
+export function siteJsonLd(site: string, operator?: { name: string; registration: string }): string {
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -133,6 +141,7 @@ export function siteJsonLd(site: string): string {
         url: `${site}/`,
         logo: { '@type': 'ImageObject', url: `${site}/icons/icon-512.png`, width: 512, height: 512 },
         description: DEFAULT_DESCRIPTION,
+        ...(operator ? { parentOrganization: { '@type': 'Organization', name: operator.name, identifier: operator.registration } } : {}),
       },
     ],
   };

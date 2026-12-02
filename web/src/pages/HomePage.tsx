@@ -296,7 +296,7 @@ export function HomePage() {
             </Link>
           </nav>
           <p>
-            © {new Date().getFullYear()} {LEGAL.operator}
+            © {new Date().getFullYear()} JalanGo · {LEGAL.operator} · SSM {LEGAL.registration}
           </p>
         </div>
       </footer>

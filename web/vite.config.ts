@@ -6,7 +6,7 @@ import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { HOME_TITLE, normaliseSiteUrl, pageHtml, robotsTxt, siteJsonLd, sitemapXml, STATIC_PAGES, type SitemapExtra } from './src/lib/sitePaths';
+import { HOME_TITLE, normaliseSiteUrl, OPERATOR, pageHtml, robotsTxt, siteJsonLd, sitemapXml, STATIC_PAGES, type SitemapExtra } from './src/lib/sitePaths';
 
 /**
  * Live listings (/sewa/<id>) for the sitemap, read with the public key the app
@@ -50,7 +50,7 @@ function siteFiles(site: string, env: Record<string, string>): Plugin {
       html
         .replaceAll('__SITE_URL__', site)
         .replace(/<title>[^<]*<\/title>/, `<title>${HOME_TITLE}</title>`)
-        .replace('</head>', `    ${siteJsonLd(site)}\n  </head>`),
+        .replace('</head>', `    ${siteJsonLd(site, OPERATOR)}\n  </head>`),
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url === '/robots.txt') {

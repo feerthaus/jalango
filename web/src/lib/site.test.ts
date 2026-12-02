@@ -71,6 +71,10 @@ describe('structured data', () => {
     expect(org).toMatchObject({ '@type': 'Organization', name: 'JalanGo', logo: { url: 'https://jalango.my/icons/icon-512.png' } });
     expect(s.slice(1)).not.toContain('<s');
   });
+  it('names the registered business behind the brand', () => {
+    const s = siteJsonLd('https://jalango.my', { name: 'Circuit Tree Labs Services', registration: '202603106227 (JM1043289-W)' });
+    expect(s).toContain('"parentOrganization":{"@type":"Organization","name":"Circuit Tree Labs Services","identifier":"202603106227 (JM1043289-W)"}');
+  });
 });
 
 describe('sitemap extras', () => {
