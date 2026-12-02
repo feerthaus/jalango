@@ -22,6 +22,8 @@ export const SITEMAP_PATHS: { path: string; priority: string; changefreq: 'daily
   { path: '/explore', priority: '0.6', changefreq: 'weekly' },
   { path: '/business', priority: '0.6', changefreq: 'monthly' },
   { path: '/reports', priority: '0.5', changefreq: 'daily' },
+  { path: '/cuti-sekolah', priority: '0.7', changefreq: 'monthly' },
+  { path: '/banjir', priority: '0.7', changefreq: 'monthly' },
   { path: '/privacy', priority: '0.3', changefreq: 'monthly' },
   { path: '/terms', priority: '0.3', changefreq: 'monthly' },
 ];
@@ -86,6 +88,20 @@ export const PAGE_TEXT = {
       en: 'Latest community reports: accidents, jams, police, floods and roadworks in Malaysia.',
     },
   },
+  cutiSekolah: {
+    title: { ms: 'Panduan memandu cuti sekolah & balik kampung', en: 'School holiday & balik kampung driving guide' },
+    description: {
+      ms: 'Cara elak jem cuti sekolah dan balik kampung: bandingkan laluan dan tol, semak risiko laluan, amaran polis, SJR dan kamera AWAS, R&R sepanjang jalan, konvoi dan kongsi lokasi live dengan keluarga. Percuma di JalanGo.',
+      en: 'Beat the school holiday and balik kampung jams: compare routes and tolls, check route risks, police, roadblock and AWAS camera alerts, R&R stops along the way, convoys and live location for family. Free on JalanGo.',
+    },
+  },
+  banjir: {
+    title: { ms: 'Musim banjir: elak jalan banjir', en: 'Flood season: avoid flooded roads' },
+    description: {
+      ms: 'Laporan banjir daripada pemandu: boleh lalu atau tidak, laluan yang mengelak jalan banjir, amaran cuaca MetMalaysia dan cara kongsi amaran dengan keluarga. Jangan redah air banjir.',
+      en: 'Flood reports from drivers: passable or not, routes that avoid flooded roads, MetMalaysia weather warnings and how to share warnings with family. Never drive through floodwater.',
+    },
+  },
   privacy: { title: { ms: 'Dasar Privasi', en: 'Privacy Policy' }, description: { ms: DEFAULT_DESCRIPTION, en: DEFAULT_DESCRIPTION } },
   terms: { title: { ms: 'Terma Penggunaan', en: 'Terms of Use' }, description: { ms: DEFAULT_DESCRIPTION, en: DEFAULT_DESCRIPTION } },
 } satisfies Record<string, PageText>;
@@ -97,6 +113,8 @@ export const STATIC_PAGES: { path: string; text: PageText }[] = [
   { path: '/sewa', text: PAGE_TEXT.sewa },
   { path: '/business', text: PAGE_TEXT.business },
   { path: '/reports', text: PAGE_TEXT.reports },
+  { path: '/cuti-sekolah', text: PAGE_TEXT.cutiSekolah },
+  { path: '/banjir', text: PAGE_TEXT.banjir },
   { path: '/privacy', text: PAGE_TEXT.privacy },
   { path: '/terms', text: PAGE_TEXT.terms },
 ];

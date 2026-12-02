@@ -30,11 +30,12 @@ async function liveListings(supabaseUrl?: string, anonKey?: string): Promise<Sit
 }
 
 /**
- * The Privacy Policy and Terms as HTML (src/prerender/legal.tsx), rendered with
+ * The Privacy Policy, Terms and guides as HTML (src/prerender/legal.tsx), rendered with
  * a throwaway Vite server so the app's own components and LEGAL values are used.
  * Best effort: on failure the pages keep an empty root (the app still renders them).
  */
-async function legalMarkup(root: string, mode: string): Promise<{ privacy: string | null; terms: string | null }> {
+type Prerendered = Partial<Record<string, string>>;
+async function prerenderMarkup(root: string, mode: string): Promise<Prerendered> {
   const { createServer } = await import('vite');
   const server = await createServer({
     configFile: false,
@@ -47,11 +48,19 @@ async function legalMarkup(root: string, mode: string): Promise<{ privacy: strin
     esbuild: { jsx: 'automatic' },
   });
   try {
-    const mod = (await server.ssrLoadModule('/src/prerender/legal.tsx')) as { legalMarkup: (w: 'privacy' | 'terms') => string };
-    return { privacy: mod.legalMarkup('privacy'), terms: mod.legalMarkup('terms') };
+    const mod = (await server.ssrLoadModule('/src/prerender/legal.tsx')) as {
+      legalMarkup: (w: 'privacy' | 'terms') => string;
+      guideMarkup: (slug: 'cuti-sekolah' | 'banjir') => string;
+    };
+    return {
+      '/privacy': mod.legalMarkup('privacy'),
+      '/terms': mod.legalMarkup('terms'),
+      '/cuti-sekolah': mod.guideMarkup('cuti-sekolah'),
+      '/banjir': mod.guideMarkup('banjir'),
+    };
   } catch (err) {
-    console.warn(`[jalango] legal pages not prerendered (${(err as Error).message})`);
-    return { privacy: null, terms: null };
+    console.warn(`[jalango] pages not prerendered (${(err as Error).message})`);
+    return {};
   } finally {
     await server.close();
   }
@@ -102,15 +111,15 @@ function siteFiles(site: string, env: Record<string, string>): Plugin {
       const listings = await liveListings(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY);
       await writeFile(join(outDir, 'sitemap.xml'), sitemapXml(site, today(), listings));
       const index = await readFile(join(outDir, 'index.html'), 'utf8');
-      const legal = await legalMarkup(root, mode);
+      const prerendered = await prerenderMarkup(root, mode);
       // "/home" → home.html: Netlify serves it at /home as is (a home/index.html would 301 to /home/)
       for (const { path, text } of STATIC_PAGES) {
         let html = pageHtml(index, site, path, `${text.title.ms} · JalanGo`, text.description.ms);
-        const body = path === '/privacy' ? legal.privacy : path === '/terms' ? legal.terms : null;
+        const body = prerendered[path];
         if (body) html = html.replace('<div id="root"></div>', `<div id="root">${body}</div>`);
         await writeFile(join(outDir, `${path.slice(1)}.html`), html);
       }
-      console.log(`[jalango] static pages: ${STATIC_PAGES.length}, sitemap listings: ${listings.length}, legal prerendered: ${Boolean(legal.privacy && legal.terms)}`);
+      console.log(`[jalango] static pages: ${STATIC_PAGES.length}, sitemap listings: ${listings.length}, prerendered: ${Object.keys(prerendered).join(' ') || 'none'}`);
     },
   };
 }

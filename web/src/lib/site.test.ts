@@ -56,7 +56,7 @@ describe('static HTML per public page', () => {
     expect(h.match(/<title>/g)).toHaveLength(1);
   });
   it('covers the public pages, each with a Malay title and description', () => {
-    expect(STATIC_PAGES.map((p) => p.path)).toEqual(['/home', '/explore', '/sewa', '/business', '/reports', '/privacy', '/terms']);
+    expect(STATIC_PAGES.map((p) => p.path)).toEqual(['/home', '/explore', '/sewa', '/business', '/reports', '/cuti-sekolah', '/banjir', '/privacy', '/terms']);
     for (const p of STATIC_PAGES) expect(p.text.title.ms.length * p.text.description.ms.length).toBeGreaterThan(0);
     expect(PAGE_TEXT.home.title.ms).toBe('Navigasi, tempat menarik & bisnes tempatan Malaysia');
   });
