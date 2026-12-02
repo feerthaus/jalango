@@ -14,6 +14,8 @@ type Tab = 'recent' | 'airports';
  * top, pickup and destination stacked, then the passenger's recent places and
  * one-tap airports (tourist-first), and shortcuts to hourly hire / multi-stop.
  */
+export type SearchField = Field;
+
 export function RideSearchScreen({
   pickupLabel,
   pickupIsMine,
@@ -26,6 +28,7 @@ export function RideSearchScreen({
   onUseMyLocation,
   onMultiStop,
   onHourly,
+  startOn = 'dest',
 }: {
   pickupLabel: string;
   /** the pickup is the phone's own location */
@@ -41,19 +44,22 @@ export function RideSearchScreen({
   onUseMyLocation: () => void;
   onMultiStop: () => void;
   onHourly: () => void;
+  /** which field is active when the screen opens ("Tukar" opens on the pickup) */
+  startOn?: Field;
 }) {
   const [t] = useT();
-  const [field, setField] = useState<Field>('dest');
+  const [field, setField] = useState<Field>(startOn);
   const [qDest, setQDest] = useState('');
   const [qPick, setQPick] = useState('');
   const [tab, setTab] = useState<Tab>('recent');
   const [later, setLater] = useState(Boolean(when));
   const destRef = useRef<HTMLInputElement>(null);
+  const pickRef = useRef<HTMLInputElement>(null);
   const q = field === 'dest' ? qDest : qPick;
   const search = usePlaceSearch(q);
   const results = q.trim().length >= 2 ? search.results.slice(0, 6) : [];
 
-  useEffect(() => destRef.current?.focus(), []);
+  useEffect(() => (startOn === 'pickup' ? pickRef : destRef).current?.focus(), [startOn]);
 
   const pick = (p: TourStop) => {
     if (field === 'dest') onPickDest(p);
@@ -65,7 +71,7 @@ export function RideSearchScreen({
     }
   };
 
-  const input = 'w-full rounded-2xl bg-ink-50 px-3.5 py-3 text-[15px] ring-1 ring-ink-900/10 outline-none focus:ring-2 focus:ring-jade-500 dark:bg-ink-900 dark:ring-white/10';
+  const input = 'w-full rounded-2xl bg-ink-50 px-3.5 py-3 text-base ring-1 ring-ink-900/10 outline-none focus:ring-2 focus:ring-jade-500 dark:bg-ink-900 dark:ring-white/10';
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col bg-white dark:bg-ink-950" role="dialog" aria-modal="true" aria-label={t('Ke mana?', 'Where to?')}>
@@ -98,7 +104,7 @@ export function RideSearchScreen({
           <label className="mb-3 flex items-center gap-2 rounded-2xl bg-jade-500/10 px-3 py-2 text-sm">
             <CalendarClock className="size-4 shrink-0 text-jade-700 dark:text-jade-300" />
             <span className="font-semibold">{t('Masa ambil', 'Pickup time')}</span>
-            <input type="datetime-local" value={when} onChange={(e) => onWhen(e.target.value)} aria-label={t('Masa ambil', 'Pickup time')} className="ml-auto min-w-0 rounded-xl bg-white px-2 py-1 text-xs ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
+            <input type="datetime-local" value={when} onChange={(e) => onWhen(e.target.value)} aria-label={t('Masa ambil', 'Pickup time')} className="ml-auto min-w-0 rounded-xl bg-white px-2 py-1 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
           </label>
         )}
 
@@ -111,6 +117,7 @@ export function RideSearchScreen({
           </div>
           <div className="min-w-0 flex-1 space-y-2">
             <input
+              ref={pickRef}
               value={field === 'pickup' ? qPick : pickupLabel}
               onFocus={() => {
                 setField('pickup');

@@ -130,7 +130,7 @@ export function RideDemoPage() {
   const [pickupPlace, setPickupPlace] = useState<TourStop | null>(null);
   const [editPickup, setEditPickup] = useState(false);
   const [recents, setRecents] = useState<string[]>([]);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState<false | 'dest' | 'pickup'>(false);
   // the street address of "my location", for the pickup field
   const [hereName, setHereName] = useState<string | null>(null);
   const [quick, setQuick] = useState(false);
@@ -546,7 +546,7 @@ export function RideDemoPage() {
                         <span className="block text-[11px] text-ink-500">{t('Ambil di', 'Pick up at')}</span>
                         <span className="block truncate font-semibold">{pickupPlace?.name ?? myLocationName}</span>
                       </span>
-                      <button type="button" onClick={() => setEditPickup(true)} className="text-xs font-semibold text-jade-700 dark:text-jade-300">
+                      <button type="button" onClick={() => (service === 'p2p' ? setSearchOpen('pickup') : setEditPickup(true))} className="text-xs font-semibold text-jade-700 dark:text-jade-300">
                         {t('Tukar', 'Change')}
                       </button>
                     </div>
@@ -557,7 +557,7 @@ export function RideDemoPage() {
 
               {service === 'p2p' && (
                 <>
-                  <button type="button" onClick={() => setSearchOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-ink-50 px-4 py-3.5 text-left ring-1 ring-ink-900/10 dark:bg-ink-800/60 dark:ring-white/10">
+                  <button type="button" onClick={() => setSearchOpen('dest')} className="flex w-full items-center gap-3 rounded-2xl bg-ink-50 px-4 py-3.5 text-left ring-1 ring-ink-900/10 dark:bg-ink-800/60 dark:ring-white/10">
                     <MapPin className="size-5 text-red-500" fill="currentColor" stroke="white" />
                     <span className="flex-1 text-base font-semibold text-ink-500">{t('Ke mana?', 'Where to?')}</span>
                     <span className="flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-jade-700 shadow-sm dark:bg-ink-700 dark:text-jade-300">
@@ -587,7 +587,7 @@ export function RideDemoPage() {
                       {t('Ke airport', 'To the airport')}
                     </button>
                   </div>
-                  <select value={airport} onChange={(e) => setAirport(e.target.value)} aria-label={t('Lapangan terbang', 'Airport')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-sm ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
+                  <select value={airport} onChange={(e) => setAirport(e.target.value)} aria-label={t('Lapangan terbang', 'Airport')} className="w-full rounded-xl bg-ink-50 px-3 py-2 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
                     {AIRPORTS.map((a) => (
                       <option key={a.code} value={a.code}>
                         {a.name}
@@ -619,7 +619,7 @@ export function RideDemoPage() {
                   {service === 'hourly' && (
                     <label className="flex items-center gap-2 text-sm font-semibold">
                       <Clock className="size-4" /> {t('Berapa jam?', 'How many hours?')}
-                      <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
+                      <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="ml-auto rounded-xl bg-ink-50 px-2 py-1.5 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10">
                         {[2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
                           <option key={h} value={h}>
                             {t(`${h} jam`, `${h} hours`)}
@@ -676,7 +676,7 @@ export function RideDemoPage() {
                       </p>
                       <label className="flex items-center gap-2 text-xs">
                         <span className="w-28 shrink-0">{t('No. penerbangan', 'Flight no.')}</span>
-                        <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123 (pilihan)', 'e.g. MH123 (optional)')} className="min-w-0 flex-1 rounded-xl bg-ink-50 px-3 py-1.5 text-sm uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
+                        <input value={flight} onChange={(e) => setFlight(e.target.value)} placeholder={t('cth. MH123 (pilihan)', 'e.g. MH123 (optional)')} className="min-w-0 flex-1 rounded-xl bg-ink-50 px-3 py-1.5 text-base uppercase ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10" />
                       </label>
                     </div>
                   )}
@@ -793,7 +793,7 @@ export function RideDemoPage() {
                           value={when}
                           onChange={(e) => setWhen(e.target.value)}
                           aria-label={t('Masa ambil', 'Pickup time')}
-                          className="min-w-0 flex-1 rounded-xl bg-ink-50 px-2 py-1.5 text-xs ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
+                          className="min-w-0 flex-1 rounded-xl bg-ink-50 px-2 py-1.5 text-base ring-1 ring-ink-900/10 dark:bg-ink-800 dark:ring-white/10"
                         />
                         <button
                           type="button"
@@ -962,6 +962,7 @@ export function RideDemoPage() {
 
       {searchOpen && (
         <RideSearchScreen
+          startOn={searchOpen}
           pickupLabel={pickupPlace?.name ?? myLocationName}
           pickupIsMine={!pickupPlace}
           when={when}

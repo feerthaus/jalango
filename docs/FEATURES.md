@@ -391,7 +391,8 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
     - Titik ambil (alamat lokasi anda, melalui carian alamat sedia ada) dan destinasi bertindan; titik ambil boleh ditukar terus di situ, dengan "Guna lokasi saya".
     - Tab **Terkini** (sejarah tempahan sendiri) dan **Lapangan terbang** (10 lapangan terbang, satu sentuhan, terus ke perjalanan airport).
     - Butang **+** dan "Perlu bantuan?" ke Banyak hentian dan Sewa ikut jam.
-    - Kod: `web/src/components/rideDemo/RideSearchScreen.tsx`. Ujian dua pelayar: 15 semakan skrin carian dan 23 semakan aliran penumpang lulus.
+    - "Tukar" titik ambil membuka skrin carian yang sama (tiada kotak carian kedua dalam panel). Semua kotak input penumpang 16px supaya iPhone tidak zum dan memotong skrin.
+    - Kod: `web/src/components/rideDemo/RideSearchScreen.tsx`. Ujian dua pelayar: 18 semakan skrin carian dan 23 semakan aliran penumpang lulus.
 - **Kod:**
   - `web/src/pages/RideDemoPage.tsx` dan `DriverDemoPage.tsx`
   - `components/rideDemo/` (`useRideMap`, `RideDemoParts`)

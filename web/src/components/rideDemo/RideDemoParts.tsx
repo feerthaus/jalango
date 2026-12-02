@@ -47,7 +47,7 @@ export function PlaceSearchBox({
     <div className="space-y-1.5">
       <label className={cn('flex items-center gap-2 rounded-2xl bg-ink-50 px-3 ring-1 ring-ink-900/10 dark:bg-ink-800/60 dark:ring-white/10', large ? 'py-3.5' : 'py-2.5')}>
         <Search className={cn('text-ink-400', large ? 'size-5' : 'size-4')} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={cn('min-w-0 flex-1 bg-transparent outline-none', large ? 'text-base font-semibold' : 'text-sm')} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={cn('min-w-0 flex-1 bg-transparent outline-none', large ? 'text-base font-semibold' : 'text-base')} />
         {search.loading && <Loader2 className="size-4 animate-spin text-ink-400" />}
       </label>
       {shown.length > 0 && (
