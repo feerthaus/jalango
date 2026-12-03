@@ -1,0 +1,23 @@
+{
+  "name": "jalango-driver-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "JalanGo Pemandu: native Android/iOS shell for driver mode (jalango.my/demo/driver)",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "1.3.2",
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor/android": "8.3.7",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.3.7",
+    "@capacitor/ios": "8.3.7",
+    "@capacitor/local-notifications": "8.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.7"
+  }
+}

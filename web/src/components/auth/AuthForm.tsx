@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { useOAuthProviders } from '@/hooks/useOAuthProviders';
+import { isNativeApp } from '@/lib/native';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -12,7 +13,9 @@ import { useT } from '@/lib/i18n';
 export function AuthForm({ compact = false, onDone }: { compact?: boolean; onDone?: () => void }) {
   const [t] = useT();
   const { available, signIn, signUp, signInWithProvider, authError } = useAuth();
-  const providers = useOAuthProviders();
+  // Google/Facebook pages can't sign in inside the driver app; email and password only there
+  const oauth = useOAuthProviders();
+  const providers = isNativeApp() ? null : oauth;
   const anySocial = Boolean(providers?.google || providers?.facebook);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');

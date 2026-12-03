@@ -7,7 +7,8 @@
 # environment variable) is always "deploy".
 #
 # Not deployable: docs, database migrations (applied separately, on the owner's
-# "migrate"), the POI import scripts, GitHub workflows, Markdown and test files.
+# "migrate"), the POI import scripts, GitHub workflows, the native driver app
+# shell (driver-app/, built by its own workflow), Markdown and test files.
 set -u
 from="${1:-}"
 to="${2:-HEAD}"
@@ -20,6 +21,6 @@ if [ "$(git rev-parse "${from}^{commit}")" = "$(git rev-parse "${to}^{commit}")"
   exit 0
 fi
 changed=$(git diff --name-only "$from" "$to" -- . \
-  ':(exclude)docs/**' ':(exclude)supabase/**' ':(exclude)scripts/poi/**' ':(exclude).github/**' \
+  ':(exclude)docs/**' ':(exclude)supabase/**' ':(exclude)scripts/poi/**' ':(exclude).github/**' ':(exclude)driver-app/**' \
   ':(exclude)*.md' ':(exclude)**/*.test.ts' ':(exclude)**/*.test.tsx' 2>/dev/null) || { echo deploy; exit 0; }
 if [ -n "$changed" ]; then echo deploy; else echo skip; fi

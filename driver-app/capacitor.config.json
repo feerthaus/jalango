@@ -1,0 +1,24 @@
+{
+  "appId": "my.jalango.driver",
+  "appName": "JalanGo Pemandu",
+  "webDir": "www",
+  "server": {
+    "url": "https://jalango.my/demo/driver?app=1",
+    "allowNavigation": [
+      "jalango.my"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "useLegacyBridge": true
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#059669"
+    }
+  }
+}

@@ -19,6 +19,7 @@ import { chime } from '@/lib/arrivalAlarm';
 import { DEFAULT_CENTER } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
+import { isNativeApp, keepAwake, notify, openAppSettings, requestNotifyPermission, watchBackgroundLocation } from '@/lib/native';
 import { supabase } from '@/lib/supabase';
 import { HistoryList } from '@/pages/RideDemoPage';
 import {
@@ -128,16 +129,54 @@ export function DriverDemoPage() {
   }, [fix, map]);
 
   const hereRef = useRef(here);
-  hereRef.current = here;
+  const nativeFix = useRef<{ at: Coordinates; heading: number | null; t: number } | null>(null);
+  // In the driver app a fresher background fix (screen off / app in background) wins over the browser one
+  hereRef.current = nativeFix.current && Date.now() - nativeFix.current.t < 60_000 ? nativeFix.current.at : here;
+  const lastPing = useRef(0);
   useEffect(() => {
     if (!profile.online || !fix) return;
-    const send = () => void pingDriver(hereRef.current, fix?.heading ?? null).catch(() => undefined);
+    const send = () => {
+      lastPing.current = Date.now();
+      void pingDriver(hereRef.current, nativeFix.current?.heading ?? fix?.heading ?? null).catch(() => undefined);
+    };
     send();
     const id = window.setInterval(send, PING_MS);
     return () => window.clearInterval(id);
     // the interval reads the latest position from the ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.online, Boolean(fix)]);
+
+  // R7 driver app: background location, screen kept on and offer notifications while online
+  const [locDenied, setLocDenied] = useState(false);
+  useEffect(() => {
+    if (!profile.online || !isNativeApp()) return;
+    keepAwake(true);
+    void requestNotifyPermission();
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    void watchBackgroundLocation(
+      { title: t('JalanGo Pemandu: anda online', 'JalanGo Driver: you are online'), message: t('Lokasi dikongsi untuk tempahan. Tekan Offline dalam app untuk berhenti.', 'Sharing your location for bookings. Go offline in the app to stop.') },
+      (f) => {
+        nativeFix.current = { at: { lat: f.lat, lng: f.lng }, heading: f.heading, t: Date.now() };
+        hereRef.current = nativeFix.current.at;
+        setLocDenied(false);
+        if (Date.now() - lastPing.current >= PING_MS) {
+          lastPing.current = Date.now();
+          void pingDriver(nativeFix.current.at, f.heading).catch(() => undefined);
+        }
+      },
+      () => setLocDenied(true),
+    ).then((s) => {
+      if (cancelled) s();
+      else stop = s;
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+      keepAwake(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile.online]);
 
   const refresh = useCallback(async () => {
     if (!profile.online) return;
@@ -154,11 +193,12 @@ export function DriverDemoPage() {
     if (list.some((o) => (!o.negotiation || o.offer_by === 'passenger') && !seenOffers.current.has(key(o)))) {
       chime();
       vibrate([300, 120, 300]);
+      if (document.hidden) notify(t('Tawaran tempahan baru', 'New booking offer'), t('Buka JalanGo Pemandu untuk terima atau runding.', 'Open JalanGo Driver to accept or negotiate.'));
     }
     list.forEach((o) => seenOffers.current.add(key(o)));
     setOffers(list);
     setNeg(list[0]?.negotiation ? await negotiation(list[0].id).catch(() => null) : null);
-  }, [profile.online]);
+  }, [profile.online, t]);
   useEffect(() => {
     if (!profile.online) return;
     void refresh();
@@ -287,6 +327,11 @@ export function DriverDemoPage() {
                   <Power className="size-4" /> {profile.online ? t('Offline', 'Go offline') : t('Online', 'Go online')}
                 </button>
               </div>
+              {locDenied && (
+                <button type="button" onClick={openAppSettings} className="w-full rounded-xl bg-red-500/10 p-2.5 text-left text-xs text-red-800 ring-1 ring-red-500/30 dark:text-red-200">
+                  <b>{t('Lokasi tidak dibenarkan.', 'Location is not allowed.')}</b> {t('Penumpang tidak nampak anda. Tekan untuk buka tetapan dan benarkan lokasi.', 'Passengers cannot see you. Tap to open settings and allow location.')}
+                </button>
+              )}
               {earnings && earnings.commission_owed > 0 && (
                 <button type="button" onClick={openHistory} className="w-full rounded-xl bg-amber-400/15 p-2.5 text-left text-xs ring-1 ring-amber-500/30">
                   <b>
