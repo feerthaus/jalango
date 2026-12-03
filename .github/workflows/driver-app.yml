@@ -1,0 +1,51 @@
+name: Driver app (Android)
+
+# Builds the JalanGo Pemandu Android app (driver-app/, a Capacitor shell that
+# loads jalango.my/demo/driver) and keeps the debug APK as a download for
+# testing on a phone. Store builds (signed .aab / iOS) are made later, once the
+# Google Play and Apple developer accounts exist.
+on:
+  pull_request:
+    paths: ['driver-app/**', '.github/workflows/driver-app.yml']
+  push:
+    branches: [main]
+    paths: ['driver-app/**', '.github/workflows/driver-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: driver-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: driver-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: driver-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Gradle assembleDebug
+        working-directory: driver-app/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jalango-pemandu-debug-apk
+          path: driver-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

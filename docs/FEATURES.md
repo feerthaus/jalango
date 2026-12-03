@@ -978,3 +978,18 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - Mod pemandu (rintis): peringatan "Komisen JalanGo tertunggak: RMx · bayar setiap Isnin" di skrin utama; tekan untuk Sejarah, yang kini menunjuk kad bayaran (jumlah tepat, rujukan no. plat, semak nama penerima, QR dan butang Simpan QR). Kod: `web/src/components/payments/CommissionPayCard.tsx`.
 - Teks "setiap minggu" pada panel bayaran pemandu dan borang /pemandu kini "setiap Isnin". Admin › Ride Rintis › Komisen: padankan no. plat dan jumlah dalam penyata bank sebelum "Tanda dijelaskan".
 - Tiada perubahan pangkalan data atau server.
+
+## R7: App JalanGo Pemandu untuk Android dan iOS (3 Dis 2026)
+- Folder baru `driver-app/`: app native **JalanGo Pemandu** (`my.jalango.driver`, Capacitor 8) yang membuka mod pemandu jalango.my (`/demo/driver`). Setiap deploy web terus mengemas kini app tanpa keluaran baru di kedai app.
+- Kelebihan berbanding pelayar, **hanya semasa online**:
+  - lokasi terus dihantar walaupun app di latar belakang atau skrin ditutup (Android paparkan notifikasi tetap "JalanGo Pemandu: anda online");
+  - skrin kekal hidup;
+  - notifikasi telefon bila ada tawaran tempahan baru semasa app di latar belakang.
+- Jika lokasi tidak dibenarkan, mod pemandu tunjuk amaran merah dengan butang ke tetapan app.
+- Dalam app, log masuk dengan e-mel dan kata laluan sahaja (butang Google/Facebook disembunyikan kerana tidak berfungsi dalam app).
+- Tiada internet: skrin "Tiada sambungan internet" dengan butang Cuba semula.
+- Ikon dan skrin pembuka daripada logo JalanGo.
+- Kod web: `web/src/lib/native.ts` (+ ujian) — tiada kesan kepada pelayar/PWA.
+- GitHub Actions **Driver app (Android)** membina APK debug untuk diuji terus di telefon Android (tanpa akaun Play). Perubahan dalam `driver-app/` sahaja tidak mencetuskan deploy Netlify.
+- Belum: tanda tangan untuk Google Play / App Store (perlu akaun pembangun), push notification sebenar (perlu projek Firebase). Langkah penerbitan dalam `driver-app/README.md`.
+- Dasar Privasi BM/EN dikemas kini (lokasi latar belakang semasa online).
