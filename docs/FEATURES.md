@@ -908,3 +908,26 @@ Aliran tempahan dua telefon (sebut harga pelayan, rundingan, tawaran kepada pema
 - **Migrasi:** `supabase/migrations/20261219000000_ride_r3.sql` (aditif).
 - **Kod:** `web/src/components/rideDemo/TripChat.tsx`, `CancelReasons.tsx`, `RideDemoPage.tsx`, `DriverDemoPage.tsx`, `RideDemoParts.tsx`, `services/rideDemoService.ts`.
 - **Belum:** R4 bayaran (tunai dahulu, lejar komisen 9%, resit), R5 keselamatan (SOS), R6 operasi admin, R7 app pemandu Android dan iPhone (GPS latar belakang).
+
+## Halaman gangguan perkhidmatan (3 Dis 2026)
+Pada 2 Dis 2026 Netlify menjeda jalango.my kerana had penggunaan akaun habis, dan pengguna nampak halaman Inggeris Netlify "Site not available". Halaman itu dihasilkan oleh Netlify, jadi app tidak boleh mengubahnya semasa jeda.
+- **Service worker (`web/public/sw.js`, `jalango-v2`):** bila pelayan memulangkan ralat 5xx untuk pembukaan halaman (contohnya hosting dijeda), telefon yang pernah membuka JalanGo memaparkan halaman JalanGo sendiri dalam BM/EN: "JalanGo sedang dipulihkan", nasihat keselamatan untuk pemandu, butang "Cuba lagi" dan cubaan semula automatik setiap 60 saat. Halaman ini terbina dalam service worker, jadi ia berfungsi walaupun tiada fail lain yang dapat dimuat. Bila tiada internet, app shell yang disimpan dipaparkan seperti biasa.
+- **Had:** pengunjung yang belum pernah membuka JalanGo (contohnya dari iklan) masih nampak halaman Netlify. Untuk mereka, jeda mesti dielak: hidupkan tambah nilai automatik atau pelan berbayar dan amaran penggunaan di Netlify.
+
+## Sokong JalanGo (sumbangan DuitNow) (3 Dis 2026)
+Permintaan pemilik: butang sumbangan untuk membantu kos server dan pangkalan data.
+- **Kad "Sokong JalanGo"** di Profil (bawah "Kongsi JalanGo") dan di bahagian "Sokong JalanGo" `/home` (menggantikan teks "Pilihan sumbangan akan datang"). Butang "Sokong" membuka helaian yang mengandungi:
+  - jumlah cadangan RM5, RM10 dan RM20 (pembayar memasukkan jumlah sendiri dalam app bank);
+  - **DuitNow QR statik** syarikat. Imej dijana semula daripada QR asal pemilik, dan sudah disemak: penerima `CIRCUIT TREE LABS SERVICES`, CRC sah, diimbas semula sama;
+  - langkah imbas dan butang "Simpan QR" untuk pembayar yang menggunakan telefon yang sama;
+  - penafian: sumbangan sukarela kepada pengendali JalanGo, **bukan derma amal**, tiada resit pelepasan cukai. Pembayar diminta semak nama penerima sebelum membayar.
+- **Selepas perjalanan:** "Suka JalanGo? Belanja kami kopi" muncul dari perjalanan ke-5, paling kerap sekali sebulan, hanya bila prompt "Kongsi JalanGo" tidak muncul, dengan butang "Jangan tanya lagi". Kiraan disimpan dalam telefon sahaja (`jalango:support-prompt`, `utils/sharePrompt.ts`).
+- Tiada data penyumbang disimpan oleh app. Dasar Privasi BM/EN dikemas kini.
+- Imej QR: `web/public/brand/duitnow-jalango.png`. Kod: `web/src/components/support/SupportCard.tsx`, `components/share/ShareAfterTrip.tsx`.
+
+## Beberapa bisnes dalam satu akaun (3 Dis 2026)
+Laporan pemilik: akaun yang sudah ada bisnes kereta sewa tidak boleh mendaftar gerai makan. Puncanya ialah jadual `operators` mempunyai `UNIQUE (user_id)`, iaitu satu bisnes bagi setiap akaun.
+- **Migrasi `20261220000000_multi_business.sql`:** kekangan `operators_user_id_key` dibuang, dan indeks `(user_id, created_at)` ditambah. Trigger `operators_insert_limit` menghadkan **maksimum 5 bisnes bagi setiap akaun** (`hint = too_many_businesses`). Tiada data diubah. Setiap bisnes masih disemak berasingan dengan dokumen dan statusnya sendiri, dan listing kekal terikat kepada bisnesnya.
+- **Bisnes saya (`/business`):** tab bagi setiap bisnes dan **"Tambah bisnes lain"** (`?b=<id>` / `?b=new`). Borang, status, dokumen dan listing dipaparkan untuk bisnes yang dipilih.
+- **Listing:** "Tambah" membawa bisnesnya (`/business/listings/new?operator=<id>`). Listing sedia ada dicari dalam semua bisnes milik akaun. Butang kembali dan padam kembali ke bisnes yang betul.
+- **Kod:** `fetchMyOperators` dalam `web/src/services/operatorService.ts`, `BusinessPage.tsx`, `ListingEditorPage.tsx`, `components/business/MyListings.tsx`.

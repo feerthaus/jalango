@@ -68,8 +68,19 @@ function client() {
   return supabase;
 }
 
+/** All businesses of the signed-in user (an account can run several, e.g. car rental + food), oldest first, with their documents. */
+export async function fetchMyOperators(userId: string): Promise<{ operator: Operator; docs: OperatorDocument[] }[]> {
+  const { data, error } = await client().from('operators').select(COLS).eq('user_id', userId).order('created_at');
+  if (error) throw toReportError(error);
+  const ops = (data ?? []) as Operator[];
+  if (!ops.length) return [];
+  const { data: docs } = await client().from('operator_documents').select('id,operator_id,kind,path,created_at').in('operator_id', ops.map((o) => o.id)).order('created_at');
+  return ops.map((operator) => ({ operator, docs: ((docs ?? []) as OperatorDocument[]).filter((d) => d.operator_id === operator.id) }));
+}
+
+/** @deprecated one business per account; use fetchMyOperators. Returns the first business. */
 export async function fetchMyOperator(userId: string): Promise<{ operator: Operator | null; docs: OperatorDocument[] }> {
-  const { data, error } = await client().from('operators').select(COLS).eq('user_id', userId).maybeSingle();
+  const { data, error } = await client().from('operators').select(COLS).eq('user_id', userId).order('created_at').limit(1).maybeSingle();
   if (error) throw toReportError(error);
   if (!data) return { operator: null, docs: [] };
   const { data: docs } = await client().from('operator_documents').select('id,operator_id,kind,path,created_at').eq('operator_id', data.id).order('created_at');

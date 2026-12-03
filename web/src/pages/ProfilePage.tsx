@@ -20,6 +20,7 @@ import { LogoMark } from '@/components/brand/LogoMark';
 import { InstallSheet } from '@/components/pwa/InstallSheet';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { ShareAppCard } from '@/components/share/ShareAppCard';
+import { SupportCard } from '@/components/support/SupportCard';
 import { Logo } from '@/components/layout/BottomNav';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -70,6 +71,7 @@ export function ProfilePage() {
       <MyAreasCard />
 
       <ShareAppCard />
+      <SupportCard className="mt-3" />
       <BusinessCard />
       <InstallCard />
       <FeedbackCard />

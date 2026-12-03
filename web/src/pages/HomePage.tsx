@@ -7,7 +7,6 @@ import {
   Clock,
   Handshake,
   Fuel,
-  Heart,
   Map as MapIcon,
   Megaphone,
   MessageSquare,
@@ -25,6 +24,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { LogoMark, Wordmark } from '@/components/brand/LogoMark';
+import { SupportCard } from '@/components/support/SupportCard';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { useVoiceLang } from '@/hooks/useVoiceAlerts';
 import { usePageMeta } from '@/hooks/usePageMeta';
@@ -281,16 +281,13 @@ export function HomePage() {
           </div>
         </Section>
 
-        {/* Support (placeholder: no payments yet) */}
+        {/* Support: DuitNow contributions, sharing and feedback */}
         <Section id="sokong" eyebrow={t('Sokong JalanGo', 'Support JalanGo')} title={t('Bantu JalanGo terus berkembang', 'Help JalanGo keep growing')} muted>
-          <div className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-ink-200 md:flex-row md:items-center dark:bg-ink-900 dark:ring-ink-800">
-            <Heart className="size-8 shrink-0 text-red-500" />
-            <div className="flex-1">
-              <p className="font-semibold">{t('Pilihan sumbangan akan datang.', 'A way to donate is coming soon.')}</p>
-              <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
-                {t('Buat masa ini, cara terbaik menyokong: kongsi JalanGo dengan keluarga dan kawan, hantar laporan jalan, dan beri maklum balas.', 'For now, the best way to help: share JalanGo with family and friends, report what you see on the road, and send us feedback.')}
-              </p>
-            </div>
+          <SupportCard />
+          <div className="mt-3 flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-ink-200 md:flex-row md:items-center dark:bg-ink-900 dark:ring-ink-800">
+            <p className="flex-1 text-sm text-ink-600 dark:text-ink-300">
+              {t('Cara lain menyokong: kongsi JalanGo dengan keluarga dan kawan, hantar laporan jalan, dan beri maklum balas.', 'Other ways to help: share JalanGo with family and friends, report what you see on the road, and send us feedback.')}
+            </p>
             <div className="flex shrink-0 flex-wrap gap-2">
               <button type="button" onClick={() => setSharing(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-jade-500 px-4 py-2 text-sm font-bold text-ink-950 hover:bg-jade-400">
                 <Share2 className="size-4" /> {t('Kongsi JalanGo', 'Share JalanGo')}
