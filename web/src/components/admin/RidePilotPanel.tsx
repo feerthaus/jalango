@@ -159,18 +159,22 @@ function DriverCard({ a, urls, onDone }: { a: ApplicationWithDocs; urls: Record<
           </li>
         ))}
       </ul>
-      <div className="mt-2 rounded-lg bg-ink-100 p-2 text-xs dark:bg-ink-800">
-        {a.duitnow_payload ? (
-          <div className="flex items-center gap-2">
-            <QrImage text={a.duitnow_payload} alt={`DuitNow QR ${a.duitnow_name ?? ''}`} className="size-16 shrink-0 rounded bg-white p-1" />
-            <span>
-              DuitNow: <b>{a.duitnow_name}</b>
-              {a.duitnow_name && !namesMatch(a.duitnow_name, a.full_name) && <span className="block font-semibold text-amber-600">⚠ Nama akaun berbeza dengan nama pemandu</span>}
-            </span>
-          </div>
-        ) : (
-          <span className="font-semibold text-amber-600">Belum ada DuitNow QR (wajib sebelum Lulus)</span>
-        )}
+      <div className="mt-2 space-y-2 rounded-lg bg-ink-100 p-2 text-xs dark:bg-ink-800">
+        {[
+          { label: 'Bank', payload: a.duitnow_payload, name: a.duitnow_name },
+          { label: 'e-Wallet', payload: a.ewallet_payload, name: a.ewallet_name },
+        ]
+          .filter((q) => q.payload)
+          .map((q) => (
+            <div key={q.label} className="flex items-center gap-2">
+              <QrImage text={q.payload!} alt={`DuitNow QR ${q.label} ${q.name ?? ''}`} className="size-16 shrink-0 rounded bg-white p-1" />
+              <span>
+                DuitNow ({q.label}): <b>{q.name}</b>
+                {q.name && !namesMatch(q.name, a.full_name) && <span className="block font-semibold text-amber-600">⚠ Nama akaun berbeza dengan nama pemandu</span>}
+              </span>
+            </div>
+          ))}
+        {!a.duitnow_payload && !a.ewallet_payload && <span className="font-semibold text-amber-600">Belum ada DuitNow QR (wajib sebelum Lulus)</span>}
       </div>
       <p className="mt-2 rounded-lg bg-amber-400/15 p-2 text-[11px] text-amber-900 dark:text-amber-100">
         Semak: nama sama dengan IC, lesen PSV dan permit EVP sah (portal JPJ/APAD), plat sama dengan geran, insurans meliputi e-hailing.
@@ -179,7 +183,7 @@ function DriverCard({ a, urls, onDone }: { a: ApplicationWithDocs; urls: Record<
       <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="Nota untuk pemandu (wajib untuk Minta maklumat / Tolak / Gantung)" aria-label="Nota untuk pemandu" className="mt-3 w-full resize-none rounded-xl bg-ink-100 px-3 py-2 text-sm dark:bg-ink-800" />
       {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Button className="px-2 text-xs" disabled={busy || a.status === 'approved' || missing.length > 0 || expired.length > 0 || !a.duitnow_payload} onClick={() => void decide('approved')}>
+        <Button className="px-2 text-xs" disabled={busy || a.status === 'approved' || missing.length > 0 || expired.length > 0 || (!a.duitnow_payload && !a.ewallet_payload)} onClick={() => void decide('approved')}>
           <Check className="size-4" /> Lulus
         </Button>
         <Button variant="secondary" className="px-2 text-xs" disabled={busy} onClick={() => void decide('needs_info')}>

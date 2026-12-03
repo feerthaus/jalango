@@ -15,6 +15,11 @@ alter table public.ride_driver_applications add column if not exists duitnow_pay
   check (duitnow_payload is null or (char_length(duitnow_payload) between 30 and 512 and duitnow_payload ~ '^0002[0-9]{2}'));
 alter table public.ride_driver_applications add column if not exists duitnow_name text
   check (duitnow_name is null or char_length(duitnow_name) between 2 and 60);
+-- optional second DuitNow QR, e.g. from Touch 'n Go eWallet (its "Receive" QR is a DuitNow QR too)
+alter table public.ride_driver_applications add column if not exists ewallet_payload text
+  check (ewallet_payload is null or (char_length(ewallet_payload) between 30 and 512 and ewallet_payload ~ '^0002[0-9]{2}'));
+alter table public.ride_driver_applications add column if not exists ewallet_name text
+  check (ewallet_name is null or char_length(ewallet_name) between 2 and 60);
 
 -- ─── Trip payment and commission ───────────────────────────────────────────
 alter table public.ride_demo_trips add column if not exists payment_method text check (payment_method is null or payment_method in ('qr', 'cash'));
@@ -50,7 +55,7 @@ create or replace function public.ride_trip_payment(p_trip uuid)
 returns table (
   fare numeric, commission_rate numeric, commission numeric, driver_net numeric,
   payment_method text, paid_amount numeric, paid_at timestamptz, status text,
-  duitnow_payload text, duitnow_name text, vehicle text, plate text, ended_at timestamptz, created_at timestamptz,
+  duitnow_payload text, duitnow_name text, ewallet_payload text, ewallet_name text, vehicle text, plate text, ended_at timestamptz, created_at timestamptz,
   pickup_name text, dest_name text
 )
 language plpgsql stable security definer set search_path = ''
@@ -68,6 +73,8 @@ begin
     tr.payment_method, tr.paid_amount, tr.paid_at, tr.status,
     case when tr.status in ('in_trip', 'completed') then app.duitnow_payload end,
     case when tr.status in ('in_trip', 'completed') then app.duitnow_name end,
+    case when tr.status in ('in_trip', 'completed') then app.ewallet_payload end,
+    case when tr.status in ('in_trip', 'completed') then app.ewallet_name end,
     d.vehicle, d.plate, tr.ended_at, tr.created_at, tr.pickup_name, tr.dest_name;
 end;
 $$;
@@ -183,7 +190,7 @@ begin
     if v_missing is not null then
       raise exception 'Missing documents: %', array_to_string(v_missing, ', ') using errcode = 'P0001', hint = 'missing_docs';
     end if;
-    if app.duitnow_payload is null then
+    if app.duitnow_payload is null and app.ewallet_payload is null then
       raise exception 'The driver has no DuitNow QR yet.' using errcode = 'P0001', hint = 'missing_qr';
     end if;
     if app.licence_expires_on <= current_date or app.psv_expires_on <= current_date or app.evp_expires_on <= current_date

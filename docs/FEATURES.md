@@ -934,7 +934,7 @@ Laporan pemilik: akaun yang sudah ada bisnes kereta sewa tidak boleh mendaftar g
 
 ## JalanGo Ride rintis: R4 bayaran tanpa gerbang pembayaran (3 Dis 2026)
 Keputusan pemilik (pilihan A): belum ada gerbang pembayaran, jadi **penumpang bayar terus kepada pemandu** melalui DuitNow QR pemandu atau tunai. JalanGo tidak memegang wang tambang. Komisen JalanGo 9% dijelaskan oleh pemandu setiap minggu.
-- **Pemandu (`/pemandu`, bahagian 3):** muat naik tangkapan skrin **DuitNow QR (Terima)**.
+- **Pemandu (`/pemandu`, bahagian 3):** muat naik tangkapan skrin **DuitNow QR (Terima)**: **QR bank** dan/atau **QR e-wallet** (contohnya Touch 'n Go eWallet; QR "Receive" TNG juga DuitNow QR, sudah disemak). Sekurang-kurangnya satu diperlukan (`ewallet_payload`, `ewallet_name`). Jika pemandu ada kedua-duanya, penumpang boleh tukar antara tab "Bank" dan "e-Wallet".
   - App membaca QR dalam telefon (`jsqr`) dan menyemaknya (`utils/duitnow.ts`): format EMV, CRC sah, AID DuitNow `A000000615`, nama akaun (tag 59).
   - Hanya **teks QR dan nama akaun** disimpan (`duitnow_payload`, `duitnow_name`), bukan gambar.
   - Amaran dipaparkan jika nama akaun berbeza dengan nama pemandu.

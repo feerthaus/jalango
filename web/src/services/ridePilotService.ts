@@ -65,6 +65,9 @@ export interface DriverApplication {
   /** R4: the driver's DuitNow QR text and the account name in it (passengers pay the driver) */
   duitnow_payload: string | null;
   duitnow_name: string | null;
+  /** optional second DuitNow QR from an e-wallet (e.g. Touch 'n Go) */
+  ewallet_payload: string | null;
+  ewallet_name: string | null;
   status: DriverStatus;
   review_note: string | null;
   reviewed_at: string | null;
@@ -72,7 +75,7 @@ export interface DriverApplication {
   created_at: string;
   updated_at: string;
 }
-export type DriverApplicationInput = Omit<DriverApplication, 'id' | 'user_id' | 'status' | 'review_note' | 'reviewed_at' | 'approved_at' | 'created_at' | 'updated_at' | 'duitnow_payload' | 'duitnow_name'>;
+export type DriverApplicationInput = Omit<DriverApplication, 'id' | 'user_id' | 'status' | 'review_note' | 'reviewed_at' | 'approved_at' | 'created_at' | 'updated_at' | 'duitnow_payload' | 'duitnow_name' | 'ewallet_payload' | 'ewallet_name'>;
 
 export interface DriverDocument {
   id: string;
@@ -84,7 +87,7 @@ export interface DriverDocument {
 
 export const DRIVER_DOCS_BUCKET = 'driver-docs';
 const COLS =
-  'id,user_id,full_name,phone,home_area,category_code,vehicle_model,plate,vehicle_year,licence_expires_on,psv_expires_on,evp_expires_on,insurance_expires_on,puspakom_expires_on,duitnow_payload,duitnow_name,status,review_note,reviewed_at,approved_at,created_at,updated_at';
+  'id,user_id,full_name,phone,home_area,category_code,vehicle_model,plate,vehicle_year,licence_expires_on,psv_expires_on,evp_expires_on,insurance_expires_on,puspakom_expires_on,duitnow_payload,duitnow_name,ewallet_payload,ewallet_name,status,review_note,reviewed_at,approved_at,created_at,updated_at';
 const DOC_COLS = 'id,application_id,kind,path,created_at';
 
 export const missingDriverDocs = (docs: Pick<DriverDocument, 'kind'>[]): DriverDocKind[] => REQUIRED_DRIVER_DOCS.filter((k) => !docs.some((d) => d.kind === k));
@@ -130,8 +133,9 @@ export async function uploadDriverDoc(applicationId: string, kind: DriverDocKind
 }
 
 /** Save the driver's DuitNow QR (already checked with utils/duitnow). Sends the application back to review. */
-export async function saveDuitNow(applicationId: string, payload: string, name: string): Promise<DriverApplication> {
-  const { data, error } = await client().from('ride_driver_applications').update({ duitnow_payload: payload, duitnow_name: name }).eq('id', applicationId).select(COLS).single();
+export async function saveDuitNow(applicationId: string, payload: string | null, name: string | null, slot: 'bank' | 'ewallet' = 'bank'): Promise<DriverApplication> {
+  const row = slot === 'bank' ? { duitnow_payload: payload, duitnow_name: name } : { ewallet_payload: payload, ewallet_name: name };
+  const { data, error } = await client().from('ride_driver_applications').update(row).eq('id', applicationId).select(COLS).single();
   if (error) throw pilotError(error);
   return data as DriverApplication;
 }

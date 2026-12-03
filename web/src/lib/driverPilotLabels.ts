@@ -23,7 +23,7 @@ export const DRIVER_STATUS_LABEL: Record<DriverStatus, { text: Msg; tone: string
 export const PILOT_ERROR: Record<PilotErrorCode, Msg> = {
   expired: { ms: 'Lesen, permit dan insurans mesti masih sah (tarikh tamat selepas hari ini).', en: 'Licences, permit and insurance must still be valid (expiry after today).' },
   missing_docs: { ms: 'Dokumen wajib belum lengkap.', en: 'Required documents are missing.' },
-  missing_qr: { ms: 'Pemandu belum memuat naik DuitNow QR.', en: 'The driver has not uploaded a DuitNow QR yet.' },
+  missing_qr: { ms: 'Pemandu belum memuat naik DuitNow QR (bank atau e-wallet).', en: 'The driver has not uploaded a DuitNow QR (bank or e-wallet) yet.' },
   pilot_full: { ms: 'Rintis sudah penuh (had pemandu diluluskan dicapai).', en: 'The pilot is full (approved driver limit reached).' },
   outside_zone: { ms: 'Lokasi di luar kawasan rintis.', en: 'The location is outside the pilot area.' },
   suspended: { ms: 'Akaun pemandu ini digantung. Hubungi JalanGo melalui Profil → Maklum balas.', en: 'This driver account is suspended. Contact JalanGo via Profile → Feedback.' },

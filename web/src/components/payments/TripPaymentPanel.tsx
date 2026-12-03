@@ -16,6 +16,7 @@ export function TripPaymentPanel({ tripId, live }: { tripId: string; live: boole
   const [t, lang] = useT();
   const [p, setP] = useState<TripPayment | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [which, setWhich] = useState<'bank' | 'ewallet'>('bank');
   useEffect(() => {
     let alive = true;
     const load = () =>
@@ -34,6 +35,9 @@ export function TripPaymentPanel({ tripId, live }: { tripId: string; live: boole
   if (!loaded) return <Loader2 className="mx-auto size-5 animate-spin text-ink-400" />;
   if (!p) return null;
   const amount = p.paid_amount ?? p.fare;
+  // the driver may have a bank QR and an e-wallet QR (both DuitNow): show one, with a switch
+  const both = Boolean(p.duitnow_payload && p.ewallet_payload);
+  const qr = (which === 'ewallet' && p.ewallet_payload) || !p.duitnow_payload ? { text: p.ewallet_payload, name: p.ewallet_name } : { text: p.duitnow_payload, name: p.duitnow_name };
 
   if (p.paid_at) {
     return (
@@ -81,16 +85,25 @@ export function TripPaymentPanel({ tripId, live }: { tripId: string; live: boole
       <p className="flex items-center gap-2 font-bold">
         <Wallet className="size-4" /> {t('Bayar pemandu', 'Pay the driver')}: <span className="text-lg">{rm(amount)}</span>
       </p>
-      {p.duitnow_payload ? (
+      {qr.text ? (
         <>
+          {both && (
+            <div role="tablist" className="flex justify-center gap-1 rounded-xl bg-ink-100 p-1 text-xs font-semibold dark:bg-ink-800">
+              {(['bank', 'ewallet'] as const).map((w) => (
+                <button key={w} type="button" role="tab" aria-selected={which === w} onClick={() => setWhich(w)} className={which === w ? 'flex-1 rounded-lg bg-white py-1.5 shadow-sm dark:bg-ink-600' : 'flex-1 py-1.5 text-ink-500'}>
+                  {w === 'bank' ? t('Bank', 'Bank') : t('e-Wallet', 'e-Wallet')}
+                </button>
+              ))}
+            </div>
+          )}
           <figure className="mx-auto w-52 rounded-2xl bg-white p-2 ring-1 ring-ink-200">
-            <QrImage text={p.duitnow_payload} alt={t(`DuitNow QR pemandu ${p.duitnow_name ?? ''}`, `Driver’s DuitNow QR ${p.duitnow_name ?? ''}`)} className="aspect-square w-full" />
-            <figcaption className="mt-1 text-center text-[11px] font-semibold text-ink-700">{p.duitnow_name}</figcaption>
+            <QrImage text={qr.text} alt={t(`DuitNow QR pemandu ${qr.name ?? ''}`, `Driver’s DuitNow QR ${qr.name ?? ''}`)} className="aspect-square w-full" />
+            <figcaption className="mt-1 text-center text-[11px] font-semibold text-ink-700">{qr.name}</figcaption>
           </figure>
           <p className="text-xs text-ink-600 dark:text-ink-300">
             {t(
-              `Imbas dengan app bank atau e-wallet (DuitNow), masukkan ${rm(amount)}, dan pastikan nama penerima ialah ${p.duitnow_name}. Tunjukkan skrin "berjaya" kepada pemandu.`,
-              `Scan with your bank or e-wallet app (DuitNow), enter ${rm(amount)}, and check the recipient is ${p.duitnow_name}. Show the "successful" screen to the driver.`,
+              `Imbas dengan app bank atau e-wallet (DuitNow), masukkan ${rm(amount)}, dan pastikan nama penerima ialah ${qr.name}. Tunjukkan skrin "berjaya" kepada pemandu.`,
+              `Scan with your bank or e-wallet app (DuitNow), enter ${rm(amount)}, and check the recipient is ${qr.name}. Show the "successful" screen to the driver.`,
             )}
           </p>
         </>

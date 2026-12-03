@@ -487,6 +487,9 @@ export interface TripPayment {
   /** the driver's DuitNow QR text (only once the trip has started) */
   duitnow_payload: string | null;
   duitnow_name: string | null;
+  /** optional second QR from the driver's e-wallet (e.g. Touch 'n Go) */
+  ewallet_payload: string | null;
+  ewallet_name: string | null;
   vehicle: string | null;
   plate: string | null;
   ended_at: string | null;

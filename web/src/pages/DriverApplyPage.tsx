@@ -398,50 +398,74 @@ function Documents({ app, docs, onChange }: { app: DriverApplication; docs: Driv
   );
 }
 
-/** R4: passengers pay the driver directly, by the driver's own DuitNow QR (or cash). */
+/** R4: passengers pay the driver directly, by the driver's own DuitNow QR (bank and/or e-wallet) or cash. */
 function DuitNowSection({ app, onSaved }: { app: DriverApplication; onSaved: (a: DriverApplication) => void }) {
+  const [t] = useT();
+  return (
+    <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
+      <p className="font-bold">{t('3. DuitNow QR untuk terima bayaran', '3. DuitNow QR to receive payments')}</p>
+      <p className="text-xs text-ink-500">
+        {t(
+          'Penumpang membayar terus kepada anda melalui DuitNow QR anda, atau tunai. Muat naik tangkapan skrin QR "Terima" daripada app bank anda, dan/atau daripada Touch \'n Go eWallet. Sekurang-kurangnya satu diperlukan. Penumpang tempahan anda akan nampak QR dan nama akaun selepas perjalanan bermula. Komisen JalanGo 9% dijelaskan setiap minggu.',
+          'Passengers pay you directly by your DuitNow QR, or cash. Upload a screenshot of the "Receive" QR from your bank app and/or Touch \'n Go eWallet. At least one is needed. Your booking’s passengers see the QR and account name once the trip starts. JalanGo’s 9% commission is settled weekly.',
+        )}
+      </p>
+      <QrSlot app={app} slot="bank" onSaved={onSaved} />
+      <QrSlot app={app} slot="ewallet" onSaved={onSaved} />
+    </div>
+  );
+}
+
+function QrSlot({ app, slot, onSaved }: { app: DriverApplication; slot: 'bank' | 'ewallet'; onSaved: (a: DriverApplication) => void }) {
   const [t] = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locked = app.status === 'suspended';
+  const payload = slot === 'bank' ? app.duitnow_payload : app.ewallet_payload;
+  const name = slot === 'bank' ? app.duitnow_name : app.ewallet_name;
+  const title = slot === 'bank' ? t('QR bank (DuitNow)', 'Bank QR (DuitNow)') : t('QR e-wallet, cth. Touch \'n Go (pilihan)', 'E-wallet QR, e.g. Touch \'n Go (optional)');
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
     setError(null);
     try {
       const text = await readQrFromFile(file);
-      if (!text) return setError(t('QR tidak dapat dibaca. Guna tangkapan skrin QR yang jelas dari app bank anda.', 'Couldn’t read the QR. Use a clear screenshot of the QR from your bank app.'));
+      if (!text) return setError(t('QR tidak dapat dibaca. Guna tangkapan skrin QR yang jelas.', 'Couldn’t read the QR. Use a clear screenshot of the QR.'));
       const info = parseDuitNow(text);
-      if (!info.ok || !info.name) return setError(t('Ini bukan DuitNow QR yang sah. Buka app bank → DuitNow QR → Terima, kemudian ambil tangkapan skrin.', 'This isn’t a valid DuitNow QR. Open your bank app → DuitNow QR → Receive, then take a screenshot.'));
-      onSaved(await saveDuitNow(app.id, text.trim(), info.name.slice(0, 60)));
+      if (!info.ok || !info.name) return setError(t('Ini bukan DuitNow QR yang sah. Buka app bank atau TNG eWallet → Terima (Receive), kemudian ambil tangkapan skrin.', 'This isn’t a valid DuitNow QR. Open your bank app or TNG eWallet → Receive, then take a screenshot.'));
+      onSaved(await saveDuitNow(app.id, text.trim(), info.name.slice(0, 60), slot));
     } catch {
       setError(t('Tidak dapat simpan. Cuba lagi.', 'Couldn’t save. Try again.'));
     } finally {
       setBusy(false);
     }
   };
-  const mismatch = app.duitnow_name && !namesMatch(app.duitnow_name, app.full_name);
+  const mismatch = name && !namesMatch(name, app.full_name);
   return (
-    <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
-      <p className="font-bold">{t('3. DuitNow QR untuk terima bayaran', '3. DuitNow QR to receive payments')}</p>
-      <p className="text-xs text-ink-500">
-        {t(
-          'Penumpang membayar terus kepada anda melalui DuitNow QR anda, atau tunai. Muat naik tangkapan skrin DuitNow QR (Terima) daripada app bank anda. Penumpang tempahan anda akan nampak QR dan nama akaun ini selepas perjalanan bermula. Komisen JalanGo 9% dijelaskan setiap minggu.',
-          'Passengers pay you directly by your DuitNow QR, or cash. Upload a screenshot of your DuitNow QR (Receive) from your bank app. Your booking’s passengers see this QR and account name once the trip starts. JalanGo’s 9% commission is settled weekly.',
-        )}
+    <div className="space-y-2 rounded-xl bg-ink-100 p-3 dark:bg-ink-800">
+      <p className="text-sm font-semibold">
+        {payload ? <CheckCircle2 className="mr-1 inline size-4 text-jade-500" /> : null}
+        {title}
       </p>
-      {app.duitnow_payload && (
-        <figure className="mx-auto w-40 rounded-2xl bg-white p-2 ring-1 ring-ink-200">
-          <QrImage text={app.duitnow_payload} alt={t('DuitNow QR anda', 'Your DuitNow QR')} className="aspect-square w-full" />
-          <figcaption className="mt-1 text-center text-[11px] font-semibold text-ink-700">{app.duitnow_name}</figcaption>
+      {payload && (
+        <figure className="mx-auto w-36 rounded-2xl bg-white p-2 ring-1 ring-ink-200">
+          <QrImage text={payload} alt={slot === 'bank' ? t('QR bank anda', 'Your bank QR') : t('QR e-wallet anda', 'Your e-wallet QR')} className="aspect-square w-full" />
+          <figcaption className="mt-1 text-center text-[11px] font-semibold text-ink-700">{name}</figcaption>
         </figure>
       )}
       {mismatch && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{t('Nama akaun dalam QR berbeza dengan nama anda. Admin akan menyemaknya.', 'The account name in the QR differs from your name. An admin will check it.')}</p>}
       {!locked && (
-        <label className={cn('flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-100 py-2.5 text-sm font-semibold dark:bg-ink-800', busy && 'pointer-events-none opacity-60')}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <QrCode className="size-4" />} {app.duitnow_payload ? t('Tukar DuitNow QR', 'Change DuitNow QR') : t('Muat naik DuitNow QR', 'Upload DuitNow QR')}
-          <input type="file" accept="image/*" className="sr-only" aria-label={t('Muat naik DuitNow QR', 'Upload DuitNow QR')} onChange={(e) => void upload(e.target.files?.[0])} />
-        </label>
+        <div className="flex gap-2">
+          <label className={cn('flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white py-2 text-sm font-semibold dark:bg-ink-700', busy && 'pointer-events-none opacity-60')}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <QrCode className="size-4" />} {payload ? t('Tukar', 'Change') : t('Muat naik', 'Upload')}
+            <input type="file" accept="image/*" className="sr-only" aria-label={t(`Muat naik ${title}`, `Upload ${title}`)} onChange={(e) => void upload(e.target.files?.[0])} />
+          </label>
+          {payload && slot === 'ewallet' && (
+            <button type="button" disabled={busy} onClick={() => void saveDuitNow(app.id, null, null, slot).then(onSaved)} aria-label={t('Buang QR e-wallet', 'Remove e-wallet QR')} className="grid size-9 place-items-center rounded-xl text-ink-400 hover:text-red-600">
+              <Trash2 className="size-4" />
+            </button>
+          )}
+        </div>
       )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
