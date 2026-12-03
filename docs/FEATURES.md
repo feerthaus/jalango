@@ -931,3 +931,17 @@ Laporan pemilik: akaun yang sudah ada bisnes kereta sewa tidak boleh mendaftar g
 - **Bisnes saya (`/business`):** tab bagi setiap bisnes dan **"Tambah bisnes lain"** (`?b=<id>` / `?b=new`). Borang, status, dokumen dan listing dipaparkan untuk bisnes yang dipilih.
 - **Listing:** "Tambah" membawa bisnesnya (`/business/listings/new?operator=<id>`). Listing sedia ada dicari dalam semua bisnes milik akaun. Butang kembali dan padam kembali ke bisnes yang betul.
 - **Kod:** `fetchMyOperators` dalam `web/src/services/operatorService.ts`, `BusinessPage.tsx`, `ListingEditorPage.tsx`, `components/business/MyListings.tsx`.
+
+## JalanGo Ride rintis: R4 bayaran tanpa gerbang pembayaran (3 Dis 2026)
+Keputusan pemilik (pilihan A): belum ada gerbang pembayaran, jadi **penumpang bayar terus kepada pemandu** melalui DuitNow QR pemandu atau tunai. JalanGo tidak memegang wang tambang. Komisen JalanGo 9% dijelaskan oleh pemandu setiap minggu.
+- **Pemandu (`/pemandu`, bahagian 3):** muat naik tangkapan skrin **DuitNow QR (Terima)**.
+  - App membaca QR dalam telefon (`jsqr`) dan menyemaknya (`utils/duitnow.ts`): format EMV, CRC sah, AID DuitNow `A000000615`, nama akaun (tag 59).
+  - Hanya **teks QR dan nama akaun** disimpan (`duitnow_payload`, `duitnow_name`), bukan gambar.
+  - Amaran dipaparkan jika nama akaun berbeza dengan nama pemandu.
+  - Menukar QR menghantar permohonan untuk disemak semula.
+  - **Lulus kini wajib ada DuitNow QR** (`hint = missing_qr`).
+- **Penumpang (selepas tiba):** panel **"Bayar pemandu"** dengan jumlah, DuitNow QR pemandu (dijana semula daripada teksnya, `qrcode`) dan nama penerima untuk disemak, serta pilihan bayar tunai. Bila pemandu mengesahkan bayaran, panel bertukar menjadi **resit perjalanan**: jumlah, kaedah, tarikh, dari/ke, kenderaan dan nombor rujukan.
+- **Pemandu (selepas "Selesai"):** butang **"Diterima (QR)"** atau **"Diterima (tunai)"** (`ride_mark_paid`). Komisen direkod pada jumlah dibayar. Harga yang dirunding dan dikunci kekal dengan komisennya. **Sejarah & pendapatan** memaparkan tambang diterima, komisen belum dijelaskan, dan cara menjelaskannya ke DuitNow QR Circuit Tree Labs Services.
+- **Admin → Ride rintis → Komisen:** komisen belum dijelaskan bagi setiap pemandu. Butang **"Tanda dijelaskan"** (`admin_settle_commission`) merekod penjelasan (`ride_commission_settlements`) dan menandakan perjalanan berkaitan sebagai dijelaskan. Kad semakan pemandu memaparkan DuitNow QR dan nama akaun.
+- **Migrasi:** `supabase/migrations/20261221000000_ride_r4_payments.sql` (aditif).
+- **Ujian:** `web/src/utils/duitnow.test.ts`; ujian SQL tempatan (penumpang tidak boleh menanda bayaran, orang luar tidak nampak apa-apa, komisen 9% direkod, admin menjelaskan dan baki menjadi RM0).

@@ -473,3 +473,39 @@ export async function tripOutcome(id: string): Promise<TripOutcome | null> {
 }
 export const sendTripMessage = (tripId: string, body: string) => rpc<number>('ride_trip_send', { p_trip: tripId, p_body: body });
 export const tripMessagesSince = (tripId: string, after: number) => rpc<TripMessage[]>('ride_trip_messages_since', { p_trip: tripId, p_after: after });
+
+/* ─── R4: pay the driver at the end (DuitNow QR or cash) ─── */
+export interface TripPayment {
+  fare: number | null;
+  commission_rate: number;
+  commission: number | null;
+  driver_net: number | null;
+  payment_method: 'qr' | 'cash' | null;
+  paid_amount: number | null;
+  paid_at: string | null;
+  status: TripStatus;
+  /** the driver's DuitNow QR text (only once the trip has started) */
+  duitnow_payload: string | null;
+  duitnow_name: string | null;
+  vehicle: string | null;
+  plate: string | null;
+  ended_at: string | null;
+  created_at: string;
+  pickup_name: string | null;
+  dest_name: string | null;
+}
+export interface DriverEarnings {
+  paid_trips: number;
+  gross: number;
+  commission_total: number;
+  commission_owed: number;
+  owed_trips: number;
+  last_settled_at: string | null;
+}
+export async function tripPayment(tripId: string): Promise<TripPayment | null> {
+  return (await rpc<TripPayment[]>('ride_trip_payment', { p_trip: tripId }))[0] ?? null;
+}
+export const markPaid = (tripId: string, method: 'qr' | 'cash') => rpc<boolean>('ride_mark_paid', { p_trip: tripId, p_method: method });
+export async function driverEarnings(): Promise<DriverEarnings | null> {
+  return (await rpc<DriverEarnings[]>('ride_driver_earnings'))[0] ?? null;
+}

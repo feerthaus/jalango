@@ -1,4 +1,6 @@
-import { ArrowLeft, CheckCircle2, FileText, Loader2, MapPin, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FileText, Loader2, MapPin, QrCode, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { QrImage, readQrFromFile } from '@/components/payments/QrImage';
+import { namesMatch, parseDuitNow } from '@/utils/duitnow';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AuthForm } from '@/components/auth/AuthForm';
@@ -23,6 +25,7 @@ import {
   PilotError,
   REQUIRED_DRIVER_DOCS,
   saveApplication,
+  saveDuitNow,
   uploadDriverDoc,
   withdrawApplication,
   type DriverApplication,
@@ -108,6 +111,7 @@ export function DriverApplyPage() {
             {app && <StatusCard app={app} docs={docs} />}
             <DetailsForm userId={user.id} app={app} onSaved={setApp} />
             {app && <Documents app={app} docs={docs} onChange={setDocs} />}
+            {app && <DuitNowSection app={app} onSaved={setApp} />}
             {app && (
               <Withdraw
                 app={app}
@@ -389,6 +393,56 @@ function Documents({ app, docs, onChange }: { app: DriverApplication; docs: Driv
           );
         })}
       </ul>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/** R4: passengers pay the driver directly, by the driver's own DuitNow QR (or cash). */
+function DuitNowSection({ app, onSaved }: { app: DriverApplication; onSaved: (a: DriverApplication) => void }) {
+  const [t] = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const locked = app.status === 'suspended';
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const text = await readQrFromFile(file);
+      if (!text) return setError(t('QR tidak dapat dibaca. Guna tangkapan skrin QR yang jelas dari app bank anda.', 'Couldn’t read the QR. Use a clear screenshot of the QR from your bank app.'));
+      const info = parseDuitNow(text);
+      if (!info.ok || !info.name) return setError(t('Ini bukan DuitNow QR yang sah. Buka app bank → DuitNow QR → Terima, kemudian ambil tangkapan skrin.', 'This isn’t a valid DuitNow QR. Open your bank app → DuitNow QR → Receive, then take a screenshot.'));
+      onSaved(await saveDuitNow(app.id, text.trim(), info.name.slice(0, 60)));
+    } catch {
+      setError(t('Tidak dapat simpan. Cuba lagi.', 'Couldn’t save. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mismatch = app.duitnow_name && !namesMatch(app.duitnow_name, app.full_name);
+  return (
+    <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
+      <p className="font-bold">{t('3. DuitNow QR untuk terima bayaran', '3. DuitNow QR to receive payments')}</p>
+      <p className="text-xs text-ink-500">
+        {t(
+          'Penumpang membayar terus kepada anda melalui DuitNow QR anda, atau tunai. Muat naik tangkapan skrin DuitNow QR (Terima) daripada app bank anda. Penumpang tempahan anda akan nampak QR dan nama akaun ini selepas perjalanan bermula. Komisen JalanGo 9% dijelaskan setiap minggu.',
+          'Passengers pay you directly by your DuitNow QR, or cash. Upload a screenshot of your DuitNow QR (Receive) from your bank app. Your booking’s passengers see this QR and account name once the trip starts. JalanGo’s 9% commission is settled weekly.',
+        )}
+      </p>
+      {app.duitnow_payload && (
+        <figure className="mx-auto w-40 rounded-2xl bg-white p-2 ring-1 ring-ink-200">
+          <QrImage text={app.duitnow_payload} alt={t('DuitNow QR anda', 'Your DuitNow QR')} className="aspect-square w-full" />
+          <figcaption className="mt-1 text-center text-[11px] font-semibold text-ink-700">{app.duitnow_name}</figcaption>
+        </figure>
+      )}
+      {mismatch && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{t('Nama akaun dalam QR berbeza dengan nama anda. Admin akan menyemaknya.', 'The account name in the QR differs from your name. An admin will check it.')}</p>}
+      {!locked && (
+        <label className={cn('flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink-100 py-2.5 text-sm font-semibold dark:bg-ink-800', busy && 'pointer-events-none opacity-60')}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <QrCode className="size-4" />} {app.duitnow_payload ? t('Tukar DuitNow QR', 'Change DuitNow QR') : t('Muat naik DuitNow QR', 'Upload DuitNow QR')}
+          <input type="file" accept="image/*" className="sr-only" aria-label={t('Muat naik DuitNow QR', 'Upload DuitNow QR')} onChange={(e) => void upload(e.target.files?.[0])} />
+        </label>
+      )}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );

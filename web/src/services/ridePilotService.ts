@@ -4,7 +4,7 @@ import { preparePhoto } from './accidentService';
 import { adminChanged } from './adminCounts';
 import { toReportError } from './reportsService';
 
-export type PilotErrorCode = 'expired' | 'missing_docs' | 'pilot_full' | 'outside_zone' | 'suspended' | 'invalid' | 'auth' | 'network' | 'other';
+export type PilotErrorCode = 'expired' | 'missing_docs' | 'missing_qr' | 'pilot_full' | 'outside_zone' | 'suspended' | 'invalid' | 'auth' | 'network' | 'other';
 export class PilotError extends Error {
   constructor(message: string, public readonly code: PilotErrorCode) {
     super(message);
@@ -13,7 +13,7 @@ export class PilotError extends Error {
 /** Database error → a code the screens translate. */
 export function pilotError(err: { message: string; code?: string; hint?: string }): PilotError {
   const hint = err.hint ?? '';
-  if (['expired', 'missing_docs', 'pilot_full', 'outside_zone', 'suspended'].includes(hint)) return new PilotError(err.message, hint as PilotErrorCode);
+  if (['expired', 'missing_docs', 'missing_qr', 'pilot_full', 'outside_zone', 'suspended'].includes(hint)) return new PilotError(err.message, hint as PilotErrorCode);
   if (err.code === '23514' || err.code === '22007' || err.code === '22008' || hint === 'invalid') return new PilotError(err.message, 'invalid');
   const r = toReportError(err);
   return new PilotError(r.message, r.code === 'auth' || r.code === 'network' ? r.code : 'other');
@@ -62,6 +62,9 @@ export interface DriverApplication {
   evp_expires_on: string;
   insurance_expires_on: string;
   puspakom_expires_on: string | null;
+  /** R4: the driver's DuitNow QR text and the account name in it (passengers pay the driver) */
+  duitnow_payload: string | null;
+  duitnow_name: string | null;
   status: DriverStatus;
   review_note: string | null;
   reviewed_at: string | null;
@@ -69,7 +72,7 @@ export interface DriverApplication {
   created_at: string;
   updated_at: string;
 }
-export type DriverApplicationInput = Omit<DriverApplication, 'id' | 'user_id' | 'status' | 'review_note' | 'reviewed_at' | 'approved_at' | 'created_at' | 'updated_at'>;
+export type DriverApplicationInput = Omit<DriverApplication, 'id' | 'user_id' | 'status' | 'review_note' | 'reviewed_at' | 'approved_at' | 'created_at' | 'updated_at' | 'duitnow_payload' | 'duitnow_name'>;
 
 export interface DriverDocument {
   id: string;
@@ -81,7 +84,7 @@ export interface DriverDocument {
 
 export const DRIVER_DOCS_BUCKET = 'driver-docs';
 const COLS =
-  'id,user_id,full_name,phone,home_area,category_code,vehicle_model,plate,vehicle_year,licence_expires_on,psv_expires_on,evp_expires_on,insurance_expires_on,puspakom_expires_on,status,review_note,reviewed_at,approved_at,created_at,updated_at';
+  'id,user_id,full_name,phone,home_area,category_code,vehicle_model,plate,vehicle_year,licence_expires_on,psv_expires_on,evp_expires_on,insurance_expires_on,puspakom_expires_on,duitnow_payload,duitnow_name,status,review_note,reviewed_at,approved_at,created_at,updated_at';
 const DOC_COLS = 'id,application_id,kind,path,created_at';
 
 export const missingDriverDocs = (docs: Pick<DriverDocument, 'kind'>[]): DriverDocKind[] => REQUIRED_DRIVER_DOCS.filter((k) => !docs.some((d) => d.kind === k));
@@ -124,6 +127,13 @@ export async function uploadDriverDoc(applicationId: string, kind: DriverDocKind
     throw pilotError(error);
   }
   return data as DriverDocument;
+}
+
+/** Save the driver's DuitNow QR (already checked with utils/duitnow). Sends the application back to review. */
+export async function saveDuitNow(applicationId: string, payload: string, name: string): Promise<DriverApplication> {
+  const { data, error } = await client().from('ride_driver_applications').update({ duitnow_payload: payload, duitnow_name: name }).eq('id', applicationId).select(COLS).single();
+  if (error) throw pilotError(error);
+  return data as DriverApplication;
 }
 
 export async function deleteDriverDoc(doc: DriverDocument): Promise<void> {
@@ -206,4 +216,26 @@ export async function deletePickupPoint(id: string): Promise<void> {
   const { error } = await client().rpc('admin_delete_pickup_point', { p_id: id });
   if (error) throw pilotError(error);
   pilotCache = null;
+}
+
+/* ─── R4: commission owed by drivers (admin) ─── */
+export interface DriverCommission {
+  application_id: string;
+  full_name: string;
+  plate: string;
+  phone: string;
+  owed: number;
+  owed_trips: number;
+  gross: number;
+  last_settled_at: string | null;
+}
+export async function fetchCommissions(): Promise<DriverCommission[]> {
+  const { data, error } = await client().rpc('admin_ride_commissions');
+  if (error) throw pilotError(error);
+  return (data ?? []) as DriverCommission[];
+}
+export async function settleCommission(applicationId: string, note?: string): Promise<number> {
+  const { data, error } = await client().rpc('admin_settle_commission', { p_application: applicationId, p_note: note ?? null });
+  if (error) throw pilotError(error);
+  return Number(data);
 }

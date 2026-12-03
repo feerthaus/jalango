@@ -8,6 +8,7 @@ import { RideSearchScreen } from '@/components/rideDemo/RideSearchScreen';
 import { PilotPickupNotice } from '@/components/rideDemo/PilotPickupNotice';
 import { TripChat } from '@/components/rideDemo/TripChat';
 import { CancelReasons } from '@/components/rideDemo/CancelReasons';
+import { TripPaymentPanel } from '@/components/payments/TripPaymentPanel';
 import { fetchPilotInfo } from '@/services/ridePilotService';
 import { ApiError } from '@/services/apiClient';
 import { pickupAllowed, type PilotInfo } from '@/utils/pilotZones';
@@ -1042,6 +1043,7 @@ export function RideDemoPage() {
             <div className="space-y-3 text-center">
               <CheckCircle2 className="mx-auto size-10 text-jade-500" />
               <p className="text-lg font-black">{service === 'hourly' ? t('Lawatan selesai', 'Tour finished') : t('Anda telah tiba', 'You have arrived')}</p>
+              {mode === 'real' && tripId && <TripPaymentPanel tripId={tripId} live={live} />}
               {mode === 'real' && neg?.agreed_fare != null ? (
                 <div className="text-left">
                   <FareBreakdown n={neg} perspective="passenger" />

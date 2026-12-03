@@ -5,6 +5,8 @@ import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox } from '@/components/rideDemo/Negotiation';
 import { DemoHeader } from '@/components/rideDemo/RideDemoParts';
 import { TripChat } from '@/components/rideDemo/TripChat';
+import { DriverPaymentPanel } from '@/components/payments/DriverPaymentPanel';
+import { DUITNOW_QR } from '@/components/support/SupportCard';
 import { CancelReasons } from '@/components/rideDemo/CancelReasons';
 import { fetchPilotInfo } from '@/services/ridePilotService';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
@@ -20,6 +22,8 @@ import { supabase } from '@/lib/supabase';
 import { HistoryList } from '@/pages/RideDemoPage';
 import {
   driverCancel,
+  driverEarnings,
+  type DriverEarnings,
   type DriverCancelReason,
   acceptOffer,
   advanceTrip,
@@ -90,6 +94,9 @@ export function DriverDemoPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // R4: the trip just finished, to confirm its payment; earnings and commission owed
+  const [paidTrip, setPaidTrip] = useState<string | null>(null);
+  const [earnings, setEarnings] = useState<DriverEarnings | null>(null);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [, tick] = useState(0);
   const seenOffers = useRef(new Set<string>());
@@ -235,9 +242,10 @@ export function DriverDemoPage() {
             <button
               type="button"
               onClick={() =>
-                void driverHistory()
-                  .then(setHistory)
-                  .catch(() => setHistory([]))
+                void Promise.all([driverHistory().catch(() => []), driverEarnings().catch(() => null)]).then(([h, e]) => {
+                  setEarnings(e);
+                  setHistory(h);
+                })
               }
               aria-label={t('Sejarah & pendapatan', 'History & earnings')}
               className="grid size-7 place-items-center rounded-full bg-ink-500/10"
@@ -361,6 +369,7 @@ export function DriverDemoPage() {
                   <CheckCircle2 className="size-4" /> {t('Perjalanan selesai.', 'Trip finished.')}
                 </p>
               )}
+              {paidTrip && <DriverPaymentPanel tripId={paidTrip} />}
             </>
           )}
 
@@ -473,7 +482,10 @@ export function DriverDemoPage() {
                   </button>
                 ))}
               {trip.status === 'in_trip' && (
-                <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'completed'), t('Tak dapat kemas kini.', 'Couldn’t update.'), () => setDone(true))} className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
+                <button type="button" disabled={busy} onClick={() => void act(() => advanceTrip(trip.id, 'completed'), t('Tak dapat kemas kini.', 'Couldn’t update.'), () => {
+                      setDone(true);
+                      setPaidTrip(trip.id);
+                    })} className="w-full rounded-xl bg-jade-500 py-2.5 text-sm font-bold text-ink-950">
                   {trip.service_type === 'hourly' ? t('Tamat lawatan', 'End tour') : t('Selesai', 'Finish')}
                 </button>
               )}
@@ -506,6 +518,24 @@ export function DriverDemoPage() {
                 </span>
               ) : null}
             </p>
+            {earnings && earnings.paid_trips > 0 && (
+              <div className="mb-3 space-y-2 rounded-2xl bg-white p-3 text-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
+                <p>
+                  {t('Tambang diterima', 'Fares received')}: <b>{rmx(earnings.gross)}</b> · {t(`${earnings.paid_trips} perjalanan`, `${earnings.paid_trips} trips`)}
+                </p>
+                <p>
+                  {t('Komisen JalanGo belum dijelaskan', 'JalanGo commission not yet settled')}: <b>{rmx(earnings.commission_owed)}</b> ({t(`${earnings.owed_trips} perjalanan`, `${earnings.owed_trips} trips`)})
+                </p>
+                {earnings.commission_owed > 0 && (
+                  <details>
+                    <summary className="cursor-pointer text-xs font-semibold text-jade-700 dark:text-jade-300">{t('Cara jelaskan komisen', 'How to settle the commission')}</summary>
+                    <p className="mt-1 text-xs text-ink-500">{t('Setiap minggu, bayar jumlah di atas ke DuitNow QR Circuit Tree Labs Services (pengendali JalanGo). Admin akan tandakan dijelaskan.', 'Each week, pay the amount above to the DuitNow QR of Circuit Tree Labs Services (which runs JalanGo). An admin will mark it settled.')}</p>
+                    <img src={DUITNOW_QR} alt={t('DuitNow QR Circuit Tree Labs Services', 'DuitNow QR of Circuit Tree Labs Services')} className="mx-auto mt-2 w-40 rounded-xl bg-white p-2" width={1024} height={1024} />
+                  </details>
+                )}
+                {earnings.last_settled_at && <p className="text-[11px] text-ink-500">{t('Penjelasan terakhir', 'Last settled')}: {new Date(earnings.last_settled_at).toLocaleDateString(lang === 'en' ? 'en-MY' : 'ms-MY')}</p>}
+              </div>
+            )}
             <HistoryList rows={history} categories={categories} />
           </div>
         </div>
@@ -513,6 +543,8 @@ export function DriverDemoPage() {
     </div>
   );
 }
+
+const rmx = (n: number) => `RM${Number(n).toFixed(2)}`;
 
 function VehicleForm({ profile, setProfile, categories }: { profile: DriverProfileV2; setProfile: (p: DriverProfileV2) => void; categories: VehicleCategory[] }) {
   const [t, lang] = useT();
