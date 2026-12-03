@@ -908,3 +908,8 @@ Aliran tempahan dua telefon (sebut harga pelayan, rundingan, tawaran kepada pema
 - **Migrasi:** `supabase/migrations/20261219000000_ride_r3.sql` (aditif).
 - **Kod:** `web/src/components/rideDemo/TripChat.tsx`, `CancelReasons.tsx`, `RideDemoPage.tsx`, `DriverDemoPage.tsx`, `RideDemoParts.tsx`, `services/rideDemoService.ts`.
 - **Belum:** R4 bayaran (tunai dahulu, lejar komisen 9%, resit), R5 keselamatan (SOS), R6 operasi admin, R7 app pemandu Android dan iPhone (GPS latar belakang).
+
+## Halaman gangguan perkhidmatan (3 Dis 2026)
+Pada 2 Dis 2026 Netlify menjeda jalango.my kerana had penggunaan akaun habis, dan pengguna nampak halaman Inggeris Netlify "Site not available". Halaman itu dihasilkan oleh Netlify, jadi app tidak boleh mengubahnya semasa jeda.
+- **Service worker (`web/public/sw.js`, `jalango-v2`):** bila pelayan memulangkan ralat 5xx untuk pembukaan halaman (contohnya hosting dijeda), telefon yang pernah membuka JalanGo memaparkan halaman JalanGo sendiri dalam BM/EN: "JalanGo sedang dipulihkan", nasihat keselamatan untuk pemandu, butang "Cuba lagi" dan cubaan semula automatik setiap 60 saat. Halaman ini terbina dalam service worker, jadi ia berfungsi walaupun tiada fail lain yang dapat dimuat. Bila tiada internet, app shell yang disimpan dipaparkan seperti biasa.
+- **Had:** pengunjung yang belum pernah membuka JalanGo (contohnya dari iklan) masih nampak halaman Netlify. Untuk mereka, jeda mesti dielak: hidupkan tambah nilai automatik atau pelan berbayar dan amaran penggunaan di Netlify.
