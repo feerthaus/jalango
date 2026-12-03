@@ -53,7 +53,7 @@ const ms: LegalSection[] = [
             <strong>Yang kami terima:</strong> nama, alamat email, gambar profil dan ID akaun Google (pengecam unik). Kami tidak meminta akses kepada Gmail, Kenalan, Kalendar, Drive, lokasi Google atau data Google lain.
           </li>
           <li>
-            <strong>Tujuan:</strong> semata-mata untuk mencipta dan mengenal pasti akaun JalanGo anda, membolehkan anda log masuk, dan memaparkan nama serta gambar profil anda kepada anda sendiri (dan nama paparan pada sumbangan komuniti yang anda pilih untuk kongsi). Email digunakan untuk urusan akaun dan menjawab permintaan anda.
+            <strong>Tujuan:</strong> semata-mata untuk mencipta dan mengenal pasti akaun JalanGo anda, membolehkan anda log masuk, dan memaparkan nama serta gambar profil anda kepada anda sendiri (dan nama paparan pada sumbangan komuniti yang anda pilih untuk kongsi). Email digunakan untuk urusan akaun, menjawab permintaan anda, dan notis perkhidmatan yang penting (contohnya bila JalanGo terganggu dan sudah pulih). Kami tidak menghantar email pemasaran.
           </li>
           <li>
             <strong>Tidak dijual, tiada iklan:</strong> data Google anda tidak dijual, tidak digunakan untuk iklan atau profil pengiklanan, dan tidak digunakan untuk melatih model AI.
@@ -220,7 +220,7 @@ const en: LegalSection[] = [
             <strong>What we receive:</strong> your name, email address, profile picture and Google account ID (a unique identifier). We do not request access to Gmail, Contacts, Calendar, Drive, Google location or any other Google data.
           </li>
           <li>
-            <strong>Why:</strong> only to create and identify your JalanGo account, let you sign in, and show your name and profile picture to you (and the display name on community contributions you choose to share). Your email is used for account matters and to answer your requests.
+            <strong>Why:</strong> only to create and identify your JalanGo account, let you sign in, and show your name and profile picture to you (and the display name on community contributions you choose to share). Your email is used for account matters, to answer your requests, and for important service notices (for example when JalanGo was down and is back). We don’t send marketing email.
           </li>
           <li>
             <strong>Never sold, no ads:</strong> your Google data is not sold, not used for advertising or ad profiles, and not used to train AI models.
