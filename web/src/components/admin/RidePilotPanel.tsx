@@ -10,6 +10,9 @@ import {
   expiredFields,
   fetchAdminPilot,
   fetchApplicationsForReview,
+  fetchCommissions,
+  settleCommission,
+  type DriverCommission,
   missingDriverDocs,
   reviewDriver,
   savePickupPoint,
@@ -20,6 +23,8 @@ import {
   type DriverStatus,
 } from '@/services/ridePilotService';
 import { parseLatLng, polygonToText, textToPolygon } from '@/utils/pilotZones';
+import { namesMatch } from '@/utils/duitnow';
+import { QrImage } from '@/components/payments/QrImage';
 
 const ORDER: DriverStatus[] = ['pending', 'needs_info', 'approved', 'suspended', 'rejected'];
 const fmt = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '–');
@@ -27,17 +32,17 @@ const EXPIRY_LABEL = { licence_expires_on: 'Lesen memandu', psv_expires_on: 'PSV
 
 /** Admin → Ride rintis: pilot settings, zones and pickup points (R1), and driver applications (R2). */
 export function RidePilotPanel() {
-  const [section, setSection] = useState<'drivers' | 'zones'>('drivers');
+  const [section, setSection] = useState<'drivers' | 'commission' | 'zones'>('drivers');
   return (
     <>
       <div className="mb-3 flex gap-2">
-        {(['drivers', 'zones'] as const).map((s) => (
+        {(['drivers', 'commission', 'zones'] as const).map((s) => (
           <button key={s} type="button" onClick={() => setSection(s)} aria-pressed={section === s} className={cn('rounded-full px-3 py-1 text-xs font-semibold', section === s ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900' : 'bg-ink-100 dark:bg-ink-800')}>
-            {s === 'drivers' ? 'Pemandu' : 'Zon & tetapan'}
+            {s === 'drivers' ? 'Pemandu' : s === 'commission' ? 'Komisen' : 'Zon & tetapan'}
           </button>
         ))}
       </div>
-      {section === 'drivers' ? <DriverReview /> : <ZonesAndSettings />}
+      {section === 'drivers' ? <DriverReview /> : section === 'commission' ? <Commissions /> : <ZonesAndSettings />}
     </>
   );
 }
@@ -154,6 +159,23 @@ function DriverCard({ a, urls, onDone }: { a: ApplicationWithDocs; urls: Record<
           </li>
         ))}
       </ul>
+      <div className="mt-2 space-y-2 rounded-lg bg-ink-100 p-2 text-xs dark:bg-ink-800">
+        {[
+          { label: 'Bank', payload: a.duitnow_payload, name: a.duitnow_name },
+          { label: 'e-Wallet', payload: a.ewallet_payload, name: a.ewallet_name },
+        ]
+          .filter((q) => q.payload)
+          .map((q) => (
+            <div key={q.label} className="flex items-center gap-2">
+              <QrImage text={q.payload!} alt={`DuitNow QR ${q.label} ${q.name ?? ''}`} className="size-16 shrink-0 rounded bg-white p-1" />
+              <span>
+                DuitNow ({q.label}): <b>{q.name}</b>
+                {q.name && !namesMatch(q.name, a.full_name) && <span className="block font-semibold text-amber-600">⚠ Nama akaun berbeza dengan nama pemandu</span>}
+              </span>
+            </div>
+          ))}
+        {!a.duitnow_payload && !a.ewallet_payload && <span className="font-semibold text-amber-600">Belum ada DuitNow QR (wajib sebelum Lulus)</span>}
+      </div>
       <p className="mt-2 rounded-lg bg-amber-400/15 p-2 text-[11px] text-amber-900 dark:text-amber-100">
         Semak: nama sama dengan IC, lesen PSV dan permit EVP sah (portal JPJ/APAD), plat sama dengan geran, insurans meliputi e-hailing.
       </p>
@@ -161,7 +183,7 @@ function DriverCard({ a, urls, onDone }: { a: ApplicationWithDocs; urls: Record<
       <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="Nota untuk pemandu (wajib untuk Minta maklumat / Tolak / Gantung)" aria-label="Nota untuk pemandu" className="mt-3 w-full resize-none rounded-xl bg-ink-100 px-3 py-2 text-sm dark:bg-ink-800" />
       {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Button className="px-2 text-xs" disabled={busy || a.status === 'approved' || missing.length > 0 || expired.length > 0} onClick={() => void decide('approved')}>
+        <Button className="px-2 text-xs" disabled={busy || a.status === 'approved' || missing.length > 0 || expired.length > 0 || (!a.duitnow_payload && !a.ewallet_payload)} onClick={() => void decide('approved')}>
           <Check className="size-4" /> Lulus
         </Button>
         <Button variant="secondary" className="px-2 text-xs" disabled={busy} onClick={() => void decide('needs_info')}>
@@ -175,6 +197,62 @@ function DriverCard({ a, urls, onDone }: { a: ApplicationWithDocs; urls: Record<
         </Button>
       </div>
     </li>
+  );
+}
+
+/* ─── R4: commission owed by drivers ─── */
+function Commissions() {
+  const [items, setItems] = useState<DriverCommission[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setError(null);
+    fetchCommissions()
+      .then(setItems)
+      .catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const settle = async (c: DriverCommission) => {
+    if (!window.confirm(`Tanda RM${Number(c.owed).toFixed(2)} daripada ${c.full_name} sebagai dijelaskan? Semak penyata bank syarikat dahulu.`)) return;
+    setBusy(c.application_id);
+    try {
+      await settleCommission(c.application_id, 'DuitNow');
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal.');
+    } finally {
+      setBusy(null);
+    }
+  };
+  if (error) return <p role="alert" className="text-sm text-red-600">{error}</p>;
+  if (!items) return <Loader2 className="mx-auto size-6 animate-spin text-ink-400" />;
+  const total = items.reduce((s, c) => s + Number(c.owed), 0);
+  return (
+    <div className="space-y-2">
+      <p className="text-sm">
+        Komisen belum dijelaskan: <b>RM{total.toFixed(2)}</b>. Pemandu bayar ke DuitNow QR syarikat; selepas semak penyata bank, tekan "Tanda dijelaskan".
+      </p>
+      {items.length === 0 ? (
+        <EmptyState icon={Check} title="Tiada komisen">Komisen muncul selepas pemandu menanda tambang diterima.</EmptyState>
+      ) : (
+        <ul className="space-y-2">
+          {items.map((c) => (
+            <li key={c.application_id} className="flex items-center gap-2 rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
+              <span className="min-w-0 flex-1">
+                <b>{c.full_name}</b> · {c.plate}
+                <span className="block text-xs text-ink-500">
+                  Belum dijelaskan: RM{Number(c.owed).toFixed(2)} ({c.owed_trips} perjalanan) · Jumlah tambang: RM{Number(c.gross).toFixed(2)}
+                  {c.last_settled_at && ` · Terakhir: ${fmt(c.last_settled_at)}`}
+                </span>
+              </span>
+              <Button className="px-2 text-xs" disabled={busy !== null || Number(c.owed) <= 0} onClick={() => void settle(c)}>
+                {busy === c.application_id ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Tanda dijelaskan
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

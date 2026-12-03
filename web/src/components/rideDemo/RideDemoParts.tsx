@@ -1,4 +1,5 @@
-import { Loader2, MapPin, Phone, Search } from 'lucide-react';
+import { Link } from 'react-router';
+import { ChevronLeft, Loader2, MapPin, Phone, Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { LogoMark } from '@/components/brand/LogoMark';
 import { usePlaceSearch } from '@/hooks/usePlaceSearch';
@@ -12,7 +13,10 @@ export function DemoHeader({ title, right, live = false }: { title: string; righ
   return (
     <header className="safe-top absolute inset-x-0 top-0 z-10 p-3">
       <div className="glass mx-auto flex max-w-md items-center gap-2 rounded-2xl p-2 pr-3 shadow-float">
-        <LogoMark className="size-9" />
+        <Link to="/" aria-label={t('Kembali ke peta', 'Back to the map')} className="flex shrink-0 items-center gap-0.5 rounded-xl pr-1 hover:bg-ink-500/10">
+          <ChevronLeft className="size-4 text-ink-500" />
+          <LogoMark className="size-9" />
+        </Link>
         <p className="flex-1 text-sm font-bold">{title}</p>
         {right}
         <span className={live ? 'rounded-full bg-jade-500 px-2 py-0.5 text-[11px] font-black text-ink-950' : 'rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-black text-ink-950'}>{live ? t('RINTIS', 'PILOT') : t('DEMO', 'DEMO')}</span>
