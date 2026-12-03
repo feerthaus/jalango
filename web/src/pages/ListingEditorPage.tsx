@@ -1,7 +1,7 @@
 import { usePageMeta } from '@/hooks/usePageMeta';
 import { ArrowLeft, Camera, CheckCircle2, Loader2, Pause, Play, Send, Star, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { AvailabilityCalendar } from '@/components/business/AvailabilityCalendar';
 import { LocationPicker } from '@/components/business/LocationPicker';
 import { Button } from '@/components/ui/Button';
@@ -30,7 +30,7 @@ import {
   type ListingInput,
   type ListingPhoto,
 } from '@/services/listingService';
-import { fetchMyOperator, type Operator } from '@/services/operatorService';
+import { fetchMyOperators, type Operator } from '@/services/operatorService';
 import type { Coordinates } from '@/types';
 import { useT } from '@/lib/i18n';
 
@@ -43,6 +43,7 @@ export function ListingEditorPage() {
   const [t] = useT();
   usePageMeta({ title: t('Sunting listing', 'Edit listing'), noindex: true });
   const { id = 'new' } = useParams();
+  const [search] = useSearchParams();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [operator, setOperator] = useState<Operator | null>(null);
@@ -54,19 +55,30 @@ export function ListingEditorPage() {
     if (!user) return;
     void (async () => {
       try {
-        const { operator: op } = await fetchMyOperator(user.id);
-        setOperator(op);
-        if (op && id !== 'new') setListing((await fetchMyListings(op.id)).find((l) => l.id === id) ?? null);
+        // the account may run several businesses: a new listing names its business (?operator=), an existing one is looked up in each
+        const ops = (await fetchMyOperators(user.id)).map((x) => x.operator);
+        if (id === 'new') {
+          setOperator(ops.find((o) => o.id === search.get('operator')) ?? (ops.length === 1 ? ops[0] : null));
+        } else {
+          for (const op of ops) {
+            const found = (await fetchMyListings(op.id)).find((l) => l.id === id);
+            if (found) {
+              setOperator(op);
+              setListing(found);
+              break;
+            }
+          }
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Gagal memuat.');
       } finally {
         setLoaded(true);
       }
     })();
-  }, [user, id]);
+  }, [user, id, search]);
 
   const back = (
-    <Link to="/business" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-jade-700 dark:text-jade-400">
+    <Link to={operator ? `/business?b=${operator.id}` : '/business'} className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-jade-700 dark:text-jade-400">
       <ArrowLeft className="size-4" /> {t('Bisnes saya', 'My business')}
     </Link>
   );
@@ -83,7 +95,7 @@ export function ListingEditorPage() {
   return (
     <PagePanel title={listing ? listing.title : operator.kind === 'car_rental' ? t('Tambah kereta', 'Add car') : operator.kind === 'food' ? t('Tambah kedai makan', 'Add food business') : t('Tambah unit homestay', 'Add homestay unit')}>
       {back}
-      <Editor key={listing?.id ?? 'new'} userId={user.id} operator={operator} listing={listing} onSaved={(l) => { setListing(l); if (id === 'new') navigate(`/business/listings/${l.id}`, { replace: true }); }} onDeleted={() => navigate('/business')} />
+      <Editor key={listing?.id ?? 'new'} userId={user.id} operator={operator} listing={listing} onSaved={(l) => { setListing(l); if (id === 'new') navigate(`/business/listings/${l.id}`, { replace: true }); }} onDeleted={() => navigate(`/business?b=${operator.id}`)} />
     </PagePanel>
   );
 }

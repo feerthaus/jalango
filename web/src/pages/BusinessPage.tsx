@@ -1,5 +1,6 @@
 import { usePageMeta } from '@/hooks/usePageMeta';
-import { Car, CheckCircle2, FileText, Home, Loader2, Trash2, Upload, Utensils } from 'lucide-react';
+import { Car, CheckCircle2, FileText, Home, Loader2, Plus, Trash2, Upload, Utensils } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthForm } from '@/components/auth/AuthForm';
 import { Button } from '@/components/ui/Button';
@@ -14,7 +15,7 @@ import { PAGE_TEXT } from '@/lib/sitePaths';
 import {
   deleteOperatorDoc,
   docUrls,
-  fetchMyOperator,
+  fetchMyOperators,
   optionalDocs,
   requiredDocs,
   saveOperator,
@@ -34,22 +35,31 @@ export function BusinessPage() {
   const [t] = useT();
   usePageMeta({ title: t(PAGE_TEXT.business.title), description: t(PAGE_TEXT.business.description), canonicalPath: '/business' });
   const { user, loading } = useAuth();
-  const [operator, setOperator] = useState<Operator | null>(null);
-  const [docs, setDocs] = useState<OperatorDocument[]>([]);
+  // One account can run several businesses (e.g. car rental + food stall); ?b=<id> picks one, ?b=new adds one
+  const [params, setParams] = useSearchParams();
+  const [items, setItems] = useState<{ operator: Operator; docs: OperatorDocument[] }[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!user) return;
-    fetchMyOperator(user.id)
-      .then((r) => {
-        setOperator(r.operator);
-        setDocs(r.docs);
-      })
+    fetchMyOperators(user.id)
+      .then(setItems)
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoaded(true));
   }, [user]);
   useEffect(load, [load]);
+
+  const wanted = params.get('b');
+  const current = wanted === 'new' ? null : (items.find((x) => x.operator.id === wanted) ?? items[0] ?? null);
+  const operator = current?.operator ?? null;
+  const docs = current?.docs ?? [];
+  const pick = (id: string) => setParams({ b: id }, { replace: true });
+  const setOperator = (o: Operator) => {
+    setItems((xs) => (xs.some((x) => x.operator.id === o.id) ? xs.map((x) => (x.operator.id === o.id ? { ...x, operator: o } : x)) : [...xs, { operator: o, docs: [] }]));
+    pick(o.id);
+  };
+  const setDocs = (d: OperatorDocument[]) => setItems((xs) => xs.map((x) => (x.operator.id === operator?.id ? { ...x, docs: d } : x)));
 
   return (
     <PagePanel title={t('Bisnes saya', 'My business')} subtitle={t('Senaraikan homestay, kereta sewa atau kedai makan anda di JalanGo', 'List your homestay, rental car or food business on JalanGo')}>
@@ -63,10 +73,25 @@ export function BusinessPage() {
       ) : (
         <div className="space-y-3">
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {items.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Bisnes anda', 'Your businesses')}>
+              {items.map(({ operator: o }) => (
+                <button key={o.id} type="button" role="tab" aria-selected={operator?.id === o.id} onClick={() => pick(o.id)} className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1', operator?.id === o.id ? 'bg-jade-500 text-ink-950 ring-jade-500' : 'bg-white ring-ink-200 dark:bg-ink-900 dark:ring-ink-700')}>
+                  {o.kind === 'homestay' ? <Home className="size-3.5" /> : o.kind === 'car_rental' ? <Car className="size-3.5" /> : <Utensils className="size-3.5" />}
+                  <span className="max-w-[10rem] truncate">{o.business_name}</span>
+                </button>
+              ))}
+              {items.length < 5 && (
+                <button type="button" role="tab" aria-selected={!operator} onClick={() => pick('new')} className={cn('inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ring-1', !operator ? 'bg-jade-500 text-ink-950 ring-jade-500' : 'bg-white ring-ink-200 dark:bg-ink-900 dark:ring-ink-700')}>
+                  <Plus className="size-3.5" /> {t('Tambah bisnes lain', 'Add another business')}
+                </button>
+              )}
+            </div>
+          )}
           {operator ? <StatusCard operator={operator} docs={docs} /> : <Intro />}
           {operator?.status === 'approved' && <MyListings operator={operator} />}
-          <DetailsForm userId={user.id} operator={operator} onSaved={(o) => setOperator(o)} />
-          {operator && <Documents userId={user.id} operator={operator} docs={docs} onChange={setDocs} />}
+          <DetailsForm key={operator?.id ?? 'new'} userId={user.id} operator={operator} onSaved={(o) => setOperator(o)} />
+          {operator && <Documents key={operator.id} userId={user.id} operator={operator} docs={docs} onChange={setDocs} />}
         </div>
       )}
     </PagePanel>
@@ -159,7 +184,7 @@ function DetailsForm({ userId, operator, onSaved }: { userId: string; operator: 
       onSaved(await saveOperator(userId, clean, operator?.id));
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Tidak dapat simpan.');
+      setError(err instanceof Error && /at most 5 businesses/i.test(err.message) ? t('Satu akaun boleh mendaftar maksimum 5 bisnes.', 'An account can register at most 5 businesses.') : err instanceof Error ? err.message : 'Tidak dapat simpan.');
     } finally {
       setBusy(false);
     }

@@ -34,7 +34,7 @@ export function MyListings({ operator }: { operator: Operator }) {
       <div className="mb-2 flex items-center justify-between">
         <p className="font-bold">{car ? t('Kereta saya', 'My cars') : food ? t('Kedai / cawangan saya', 'My shops / branches') : t('Unit homestay saya', 'My homestay units')} ({items?.length ?? 0}/{LISTING_LIMIT})</p>
         {!full && (
-          <Link to="/business/listings/new" className="flex items-center gap-1 rounded-lg bg-jade-500 px-3 py-1.5 text-xs font-semibold text-white">
+          <Link to={`/business/listings/new?operator=${operator.id}`} className="flex items-center gap-1 rounded-lg bg-jade-500 px-3 py-1.5 text-xs font-semibold text-white">
             <Plus className="size-3.5" /> {car ? t('Tambah kereta', 'Add car') : food ? t('Tambah kedai', 'Add shop') : t('Tambah unit', 'Add unit')}
           </Link>
         )}

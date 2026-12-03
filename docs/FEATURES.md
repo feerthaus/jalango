@@ -924,3 +924,10 @@ Permintaan pemilik: butang sumbangan untuk membantu kos server dan pangkalan dat
 - **Selepas perjalanan:** "Suka JalanGo? Belanja kami kopi" muncul dari perjalanan ke-5, paling kerap sekali sebulan, hanya bila prompt "Kongsi JalanGo" tidak muncul, dengan butang "Jangan tanya lagi". Kiraan disimpan dalam telefon sahaja (`jalango:support-prompt`, `utils/sharePrompt.ts`).
 - Tiada data penyumbang disimpan oleh app. Dasar Privasi BM/EN dikemas kini.
 - Imej QR: `web/public/brand/duitnow-jalango.png`. Kod: `web/src/components/support/SupportCard.tsx`, `components/share/ShareAfterTrip.tsx`.
+
+## Beberapa bisnes dalam satu akaun (3 Dis 2026)
+Laporan pemilik: akaun yang sudah ada bisnes kereta sewa tidak boleh mendaftar gerai makan. Puncanya ialah jadual `operators` mempunyai `UNIQUE (user_id)`, iaitu satu bisnes bagi setiap akaun.
+- **Migrasi `20261220000000_multi_business.sql`:** kekangan `operators_user_id_key` dibuang, dan indeks `(user_id, created_at)` ditambah. Trigger `operators_insert_limit` menghadkan **maksimum 5 bisnes bagi setiap akaun** (`hint = too_many_businesses`). Tiada data diubah. Setiap bisnes masih disemak berasingan dengan dokumen dan statusnya sendiri, dan listing kekal terikat kepada bisnesnya.
+- **Bisnes saya (`/business`):** tab bagi setiap bisnes dan **"Tambah bisnes lain"** (`?b=<id>` / `?b=new`). Borang, status, dokumen dan listing dipaparkan untuk bisnes yang dipilih.
+- **Listing:** "Tambah" membawa bisnesnya (`/business/listings/new?operator=<id>`). Listing sedia ada dicari dalam semua bisnes milik akaun. Butang kembali dan padam kembali ke bisnes yang betul.
+- **Kod:** `fetchMyOperators` dalam `web/src/services/operatorService.ts`, `BusinessPage.tsx`, `ListingEditorPage.tsx`, `components/business/MyListings.tsx`.
