@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feedbackSchema, removeDriverDocs, tokenHash } from './account.js';
+import { feedbackSchema, removeDriverDocs, removeOperatorDocs, tokenHash } from './account.js';
 
 describe('feedbackSchema', () => {
   it('accepts valid feedback and trims', () => {
@@ -49,6 +49,35 @@ describe('removeDriverDocs (account deletion)', () => {
   it('does nothing without an application', async () => {
     const { client, removed } = fake(null, []);
     expect(await removeDriverDocs(client, 'u1')).toBe(0);
+    expect(removed).toEqual([]);
+  });
+});
+
+describe('removeOperatorDocs (account deletion)', () => {
+  const fake = (names: string[], rows: { path: string }[]) => {
+    const removed: string[][] = [];
+    const client = {
+      from: () => ({ select: () => ({ eq: async () => ({ data: rows }) }) }),
+      storage: {
+        from: (bucket: string) => ({
+          list: async (folder: string) => ({ data: bucket === 'operator-docs' && folder === 'u1' ? names.map((name) => ({ name })) : [] }),
+          remove: async (paths: string[]) => {
+            removed.push(paths);
+            return { error: null };
+          },
+        }),
+      },
+    };
+    return { client: client as unknown as Parameters<typeof removeOperatorDocs>[0], removed };
+  };
+  it('removes the files in the user folder and every recorded path, once each', async () => {
+    const { client, removed } = fake(['a.jpg', 'b.pdf'], [{ path: 'u1/a.jpg' }, { path: 'u1/c.jpg' }]);
+    expect(await removeOperatorDocs(client, 'u1')).toBe(3);
+    expect(removed).toEqual([['u1/a.jpg', 'u1/b.pdf', 'u1/c.jpg']]);
+  });
+  it('does nothing when there are no documents', async () => {
+    const { client, removed } = fake([], []);
+    expect(await removeOperatorDocs(client, 'u1')).toBe(0);
     expect(removed).toEqual([]);
   });
 });

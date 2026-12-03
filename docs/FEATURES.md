@@ -393,6 +393,7 @@ Permintaan pemilik: pelabur mahu melihat produk yang berjalan; prototaip untuk p
     - Butang **+** dan "Perlu bantuan?" ke Banyak hentian dan Sewa ikut jam.
     - "Tukar" titik ambil membuka skrin carian yang sama (tiada kotak carian kedua dalam panel). Semua kotak input penumpang 16px supaya iPhone tidak zum dan memotong skrin.
     - Kod: `web/src/components/rideDemo/RideSearchScreen.tsx`. Ujian dua pelayar: 18 semakan skrin carian dan 23 semakan aliran penumpang lulus.
+    - **Tempat disahkan JalanGo di atas (3 Dis 2026):** data peta Mapbox kurang untuk terminal dan lorong e-hailing, jadi bila penumpang menaip "klia", "klia2 departure", "terminal 1", "airport", "e-hailing" dan seumpamanya, **titik ambil rintis** (Admin › Ride Rintis › Pickup point) dan **terminal lapangan terbang** muncul paling atas dengan ikon tanda/kapal terbang dan label "Titik ambil rasmi JalanGo" / "Lapangan terbang"; hasil Mapbox yang sama nama tidak diulang. Padanan setiap perkataan (BM/EN, "klia2" = "klia 2"). Kod: `web/src/utils/pinnedPlaces.ts` (+ ujian).
   - **Mercu tanda titik ambil (2 Dis 2026):** "lokasi saya" kini dipaparkan sebagai premis terkenal terdekat dalam 300 m (kedai serbaneka seperti 7-Eleven, KK Mart, 99 Speedmart; jika tiada, stesen minyak) beserta jarak dan nama jalan, contohnya "Dekat 7-Eleven Taman Langat Murni · 80 m · Jalan TM 3". Poskod kosong seperti "42700" tidak lagi dipaparkan. Teks ini menjadi nama titik ambil tempahan, jadi pemandu nampak mercu tanda itu dalam tawaran. Guna carian kategori sedia ada (`/api/geo/category`), tiada perubahan server atau pangkalan data.
     - Teks "Tukar" diganti dengan **ikon lokasi semasa** (kembali ke lokasi GPS); tekan baris titik ambil untuk menukarnya.
     - Kod: `web/src/utils/pickupLandmark.ts` (dengan ujian). Ujian dua pelayar: 24 semakan lulus.
@@ -967,3 +968,7 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - **R6, Admin → Ride rintis → Insiden:** SOS dahulu, kemudian insiden terbuka. Setiap insiden menunjukkan butiran, nombor pemandu, pautan lokasi, dan butang **"Selesai"** (nota tindakan wajib; `admin_handle_incident`). Kiraan merah tab Ride rintis = permohonan pemandu + insiden terbuka (`admin_counts.ride`).
 - **Migrasi:** `supabase/migrations/20261222000000_ride_r5_r6.sql` (aditif). Jadual `ride_incidents` tiada akses terus; hanya melalui fungsi.
 - **Privasi:** Dasar Privasi BM/EN dikemas kini.
+
+## Pembaikan kecil (3 Dis 2026)
+- Migrasi `20261223000000_search_path_fix.sql`: fungsi `ride_driver_required_docs()` kini `set search_path = ''` (amaran penasihat Supabase). Badan dan hak sama.
+- Padam akaun kini juga membuang fail **dokumen pengesahan bisnes** (bucket peribadi `operator-docs`, folder `<user id>/` dan setiap laluan dalam `operator_documents`) sebelum akaun dipadam, sama seperti dokumen pemandu. Kod: `server/src/routes/account.ts` `removeOperatorDocs` (+ ujian). Dasar privasi BM/EN dikemas kini.

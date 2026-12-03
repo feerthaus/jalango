@@ -1,9 +1,12 @@
-import { ArrowLeft, CalendarClock, ChevronRight, Clock, History, Loader2, LocateFixed, MapPin, Plane, Plus, Route as RouteIcon, X, Zap } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, BadgeCheck, CalendarClock, ChevronRight, Clock, History, Loader2, LocateFixed, MapPin, Plane, Plus, Route as RouteIcon, X, Zap } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePlaceSearch } from '@/hooks/usePlaceSearch';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import type { TourStop } from '@/services/rideDemoService';
+import { fetchPilotInfo } from '@/services/ridePilotService';
+import { matchPinned, pinnedPlaces } from '@/utils/pinnedPlaces';
+import type { PickupPoint } from '@/utils/pilotZones';
 import { AIRPORTS } from '@/utils/rideDemo';
 
 type Field = 'pickup' | 'dest';
@@ -47,7 +50,7 @@ export function RideSearchScreen({
   /** which field is active when the screen opens ("Tukar" opens on the pickup) */
   startOn?: Field;
 }) {
-  const [t] = useT();
+  const [t, lang] = useT();
   const [field, setField] = useState<Field>(startOn);
   const [qDest, setQDest] = useState('');
   const [qPick, setQPick] = useState('');
@@ -58,6 +61,17 @@ export function RideSearchScreen({
   const q = field === 'dest' ? qDest : qPick;
   const search = usePlaceSearch(q);
   const results = q.trim().length >= 2 ? search.results.slice(0, 6) : [];
+  // Pilot pickup points and airport terminals JalanGo has checked, above the map results
+  const [pickups, setPickups] = useState<PickupPoint[]>([]);
+  useEffect(() => {
+    void fetchPilotInfo()
+      .then((i) => setPickups(i.pickup_points))
+      .catch(() => undefined);
+  }, []);
+  const known = useMemo(() => pinnedPlaces(pickups, AIRPORTS, lang === 'en' ? 'en' : 'ms'), [pickups, lang]);
+  const pinned = matchPinned(q, known);
+  const pinnedNames = new Set(pinned.map((p) => p.name.toLowerCase()));
+  const mapResults = results.filter((r) => !pinnedNames.has(r.name.toLowerCase()));
 
   useEffect(() => (startOn === 'pickup' ? pickRef : destRef).current?.focus(), [startOn]);
 
@@ -169,12 +183,26 @@ export function RideSearchScreen({
                 </button>
               </li>
             )}
-            {search.loading && results.length === 0 && (
+            {pinned.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => pick({ name: p.name, lat: p.lat, lng: p.lng })} className="flex w-full items-center gap-3 py-3 text-left">
+                  {p.kind === 'airport' ? <Plane className="size-5 shrink-0 text-jade-600" /> : <BadgeCheck className="size-5 shrink-0 text-jade-600" />}
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className="block truncate text-xs text-jade-700 dark:text-jade-300">
+                      {p.kind === 'pickup' ? t('Titik ambil rasmi JalanGo', 'Official JalanGo pickup point') : t('Lapangan terbang', 'Airport')}
+                      {p.note ? ` · ${p.note}` : ''}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {search.loading && results.length === 0 && pinned.length === 0 && (
               <li className="flex items-center gap-2 py-3 text-sm text-ink-500">
                 <Loader2 className="size-4 animate-spin" /> {t('Mencari…', 'Searching…')}
               </li>
             )}
-            {results.map((p) => (
+            {mapResults.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => pick({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng })} className="flex w-full items-center gap-3 py-3 text-left">
                   <MapPin className="size-5 shrink-0 text-ink-400" />
