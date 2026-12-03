@@ -40,16 +40,34 @@ export async function removeDriverDocs(admin: NonNullable<typeof supabaseAdmin>,
 }
 
 /**
+ * Business (operator) verification documents live in the private
+ * "operator-docs" bucket under <user id>/…; like driver files they don't go
+ * with the account, so they are removed here first (folder listing plus any
+ * path recorded in operator_documents).
+ */
+export async function removeOperatorDocs(admin: NonNullable<typeof supabaseAdmin>, userId: string): Promise<number> {
+  const { data: files } = await admin.storage.from('operator-docs').list(userId, { limit: 1000 });
+  const { data: rows } = await admin.from('operator_documents').select('path').eq('user_id', userId);
+  const paths = [...new Set([...(files ?? []).map((f) => `${userId}/${f.name}`), ...((rows ?? []) as { path: string }[]).map((r) => r.path)])];
+  if (paths.length) {
+    const { error } = await admin.storage.from('operator-docs').remove(paths);
+    if (error) console.error('[jalango] operator docs cleanup failed', error.message);
+  }
+  return paths.length;
+}
+
+/**
  * Permanently delete the caller's account. Deleting the auth user cascades
  * to public.users and every row that references it (reports, votes, trips,
  * shortcuts, places, flags…). Feedback is kept but unlinked. Driver
- * application files are removed from Storage first.
+ * application and business verification files are removed from Storage first.
  */
 accountRouter.post('/delete', async (req, res) => {
   const admin = requireAdminClient();
   const user = await userFromRequest(req);
   if (!user) throw new HttpError(401, 'unauthorized', 'Please sign in again to delete your account');
   await removeDriverDocs(admin, user.id).catch((e: Error) => console.error('[jalango] driver docs cleanup failed', e.message));
+  await removeOperatorDocs(admin, user.id).catch((e: Error) => console.error('[jalango] operator docs cleanup failed', e.message));
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) {
     console.error('[jalango] account delete failed', error.message);
