@@ -15,7 +15,7 @@
     "@supabase/supabase-js": "^2.118.0",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.67.0",
-    "mapbox-gl": "^3.35.0",
+    "mapbox-gl": "^3.36.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
