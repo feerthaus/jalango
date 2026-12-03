@@ -1,4 +1,6 @@
-import { Compass, Map, Megaphone, Star, UserRound, type LucideIcon } from 'lucide-react';
+import { CarFront, Compass, Map, Megaphone, UserRound, type LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { fetchPilotInfo } from '@/services/ridePilotService';
 import { NavLink } from 'react-router';
 import { LogoMark, Wordmark } from '@/components/brand/LogoMark';
 import { CountBadge } from '@/components/admin/CountBadge';
@@ -6,11 +8,12 @@ import { useAdminCounts } from '@/hooks/useAdminCounts';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
+/** 5 tabs at most (owner, 3 Dec 2026): Ride in the middle; Saved moved into Profile (/saved still works). */
 const ITEMS: { to: string; label: [ms: string, en: string]; icon: LucideIcon }[] = [
   { to: '/', label: ['Peta', 'Map'], icon: Map },
   { to: '/explore', label: ['Teroka', 'Explore'], icon: Compass },
+  { to: '/demo/ride', label: ['Ride', 'Ride'], icon: CarFront },
   { to: '/reports', label: ['Laporan', 'Reports'], icon: Megaphone },
-  { to: '/saved', label: ['Simpanan', 'Saved'], icon: Star },
   { to: '/profile', label: ['Profil', 'Profile'], icon: UserRound },
 ];
 
@@ -18,6 +21,13 @@ const ITEMS: { to: string; label: [ms: string, en: string]; icon: LucideIcon }[]
 export function BottomNav() {
   const [t] = useT();
   const admin = useAdminCounts();
+  // JalanGo Ride is a pilot (or a demo until the APAD licence): say so on the tab
+  const [rideLive, setRideLive] = useState(false);
+  useEffect(() => {
+    void fetchPilotInfo()
+      .then((p) => setRideLive(p.live))
+      .catch(() => setRideLive(false));
+  }, []);
   return (
     <nav
       aria-label={t('Utama', 'Main')}
@@ -44,6 +54,11 @@ export function BottomNav() {
                   <span className={cn('relative grid h-7 w-12 place-items-center rounded-full transition', isActive && 'bg-jade-500/15')}>
                     <Icon className="size-5" strokeWidth={isActive ? 2.5 : 2} />
                     {to === '/profile' && admin && admin.total > 0 && <CountBadge n={admin.total} className="absolute -right-0.5 -top-1.5" />}
+                    {to === '/demo/ride' && (
+                      <span className={cn('absolute -right-2 -top-2 rounded-full px-1 text-[8px] font-black leading-[14px] text-ink-950', rideLive ? 'bg-jade-400' : 'bg-amber-400')}>
+                        {rideLive ? t('RINTIS', 'PILOT') : t('DEMO', 'DEMO')}
+                      </span>
+                    )}
                   </span>
                   {t(label[0], label[1])}
                 </>

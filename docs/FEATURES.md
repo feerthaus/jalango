@@ -945,3 +945,9 @@ Keputusan pemilik (pilihan A): belum ada gerbang pembayaran, jadi **penumpang ba
 - **Admin → Ride rintis → Komisen:** komisen belum dijelaskan bagi setiap pemandu. Butang **"Tanda dijelaskan"** (`admin_settle_commission`) merekod penjelasan (`ride_commission_settlements`) dan menandakan perjalanan berkaitan sebagai dijelaskan. Kad semakan pemandu memaparkan DuitNow QR dan nama akaun.
 - **Migrasi:** `supabase/migrations/20261221000000_ride_r4_payments.sql` (aditif).
 - **Ujian:** `web/src/utils/duitnow.test.ts`; ujian SQL tempatan (penumpang tidak boleh menanda bayaran, orang luar tidak nampak apa-apa, komisen 9% direkod, admin menjelaskan dan baki menjadi RM0).
+
+## Tab bawah: Ride menggantikan Simpanan (3 Dis 2026)
+Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
+- **Susunan baharu:** Peta · Teroka · **Ride** · Laporan · Profil (`components/layout/BottomNav.tsx`). Ride di tengah membuka `/demo/ride`, dengan lencana kecil **DEMO** (atau **RINTIS** bila `ride_settings.live` hidup).
+- **Simpanan** dipindahkan ke **Profil**, sebagai kad "Simpanan" di bawah kad akaun. Alamat `/saved` masih berfungsi.
+- Skrin Ride dan Mod pemandu kini ada butang **kembali ke peta** (logo dengan anak panah) di pengepala.

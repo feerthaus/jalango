@@ -4,7 +4,7 @@ import { usePageMeta } from '@/hooks/usePageMeta';
 import { AdminCard } from '@/components/admin/AdminCard';
 import { CountBadge } from '@/components/admin/CountBadge';
 import { useAdminCounts } from '@/hooks/useAdminCounts';
-import { CheckCircle2, CircleDashed, Laptop, LogOut, Moon, RefreshCw, Sun, Trash2, UserRound, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronRight, CircleDashed, Laptop, LogOut, Moon, RefreshCw, Star, Sun, Trash2, UserRound, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AuthForm } from '@/components/auth/AuthForm';
@@ -67,6 +67,7 @@ export function ProfilePage() {
   return (
     <PagePanel title={t('Profil', 'Profile')}>
       <AccountCard favourites={favourites.length} recents={recents.length} />
+      <SavedLink />
       <AdminCard />
       <MyAreasCard />
 
@@ -420,3 +421,20 @@ function BusinessCard() {
   );
 }
 
+
+/** Saved places, trips and routes moved here from the bottom bar (owner, 3 Dec 2026), to make room for Ride. */
+function SavedLink() {
+  const [t] = useT();
+  return (
+    <Link to="/saved" className="mt-3 flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 hover:bg-ink-50 dark:bg-ink-900 dark:ring-ink-800 dark:hover:bg-ink-800">
+      <span className="grid size-10 place-items-center rounded-xl bg-amber-400/20 text-amber-600">
+        <Star className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{t('Simpanan', 'Saved')}</span>
+        <span className="block text-xs text-ink-500">{t('Tempat, perjalanan dan laluan yang anda simpan', 'Places, trips and routes you saved')}</span>
+      </span>
+      <ChevronRight className="size-5 text-ink-400" />
+    </Link>
+  );
+}
