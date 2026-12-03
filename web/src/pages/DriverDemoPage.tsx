@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { FareBreakdown, NegotiationBox } from '@/components/rideDemo/Negotiation';
 import { DemoHeader } from '@/components/rideDemo/RideDemoParts';
 import { TripChat } from '@/components/rideDemo/TripChat';
+import { SafetyButton } from '@/components/rideDemo/SafetySheet';
 import { DriverPaymentPanel } from '@/components/payments/DriverPaymentPanel';
 import { DUITNOW_QR } from '@/components/support/SupportCard';
 import { CancelReasons } from '@/components/rideDemo/CancelReasons';
@@ -23,6 +24,7 @@ import { HistoryList } from '@/pages/RideDemoPage';
 import {
   driverCancel,
   driverEarnings,
+  ratePassenger,
   type DriverEarnings,
   type DriverCancelReason,
   acceptOffer,
@@ -370,6 +372,8 @@ export function DriverDemoPage() {
                 </p>
               )}
               {paidTrip && <DriverPaymentPanel tripId={paidTrip} />}
+              {paidTrip && <RatePassenger tripId={paidTrip} />}
+              {paidTrip && <SafetyButton mode="report" trip={{ id: paidTrip, role: 'driver', vehicle: profile.vehicle, plate: profile.plate }} here={fix?.coordinates ?? null} />}
             </>
           )}
 
@@ -455,6 +459,7 @@ export function DriverDemoPage() {
                 </div>
               )}
               <TripChat tripId={trip.id} role="driver" />
+              <SafetyButton trip={{ id: trip.id, role: 'driver', vehicle: profile.vehicle, plate: profile.plate, pickupName: trip.pickup_name, destName: trip.dest_name }} here={fix?.coordinates ?? null} />
               {trip.status === 'arrived' &&
                 (cancelAsk ? (
                   <CancelReasons<DriverCancelReason>
@@ -540,6 +545,32 @@ export function DriverDemoPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** R5: the driver rates the passenger (two-way rating). */
+function RatePassenger({ tripId }: { tripId: string }) {
+  const [t] = useT();
+  const [stars, setStars] = useState(0);
+  const [saved, setSaved] = useState(false);
+  const rate = (n: number) => {
+    setStars(n);
+    void ratePassenger(tripId, n)
+      .then((ok) => setSaved(ok))
+      .catch(() => setSaved(false));
+  };
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="text-ink-500">{t('Nilai penumpang', 'Rate the passenger')}</span>
+      <span className="flex gap-0.5" role="radiogroup" aria-label={t('Nilai penumpang', 'Rate the passenger')}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t(`${n} bintang`, `${n} stars`)} onClick={() => rate(n)}>
+            <Star className={cn('size-5', n <= stars ? 'text-amber-400' : 'text-ink-300')} fill={n <= stars ? 'currentColor' : 'none'} />
+          </button>
+        ))}
+      </span>
+      {saved && <CheckCircle2 className="size-4 text-jade-500" aria-label={t('Disimpan', 'Saved')} />}
     </div>
   );
 }

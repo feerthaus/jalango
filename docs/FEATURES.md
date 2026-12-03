@@ -951,3 +951,19 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - **Susunan baharu:** Peta · Teroka · **Ride** · Laporan · Profil (`components/layout/BottomNav.tsx`). Ride di tengah membuka `/demo/ride`, dengan lencana kecil **DEMO** (atau **RINTIS** bila `ride_settings.live` hidup).
 - **Simpanan** dipindahkan ke **Profil**, sebagai kad "Simpanan" di bawah kad akaun. Alamat `/saved` masih berfungsi.
 - Skrin Ride dan Mod pemandu kini ada butang **kembali ke peta** (logo dengan anak panah) di pengepala.
+
+## JalanGo Ride rintis: R5 keselamatan dan R6 operasi admin (3 Dis 2026)
+- **R5, butang "Keselamatan · SOS"** semasa tempahan berjalan (penumpang dan pemandu), dalam `components/rideDemo/SafetySheet.tsx`:
+  - **Hubungi 999** (panggilan terus).
+  - **Hantar SOS kepada JalanGo** (`ride_report_incident`, jenis `sos`): rekod insiden dengan lokasi anggaran (~10 m), kenderaan, plat, titik ambil dan destinasi.
+  - **Kenalan kecemasan:** nama dan telefon disimpan dalam telefon sahaja (`jalango:emergency-contact`). Butang WhatsApp menghantar butiran perjalanan dan pautan lokasi semasa (`/?tempat=`) terus dari telefon pengguna.
+  - **Laporkan masalah** (bukan kecemasan): rasa tidak selamat, gangguan, kemalangan, kenderaan berbeza, bayaran, lain-lain. Juga tersedia selepas perjalanan (pautan "Laporkan masalah perjalanan ini").
+  - Had 10 laporan sehari setiap akaun. Hanya penumpang dan pemandu tempahan itu boleh melapor.
+- **R5, penilaian dua hala:** selepas perjalanan, pemandu memberi 1–5 bintang kepada penumpang (`ride_rate_passenger`, lajur `passenger_rating`).
+- **R6, Admin → Ride rintis → Operasi** (`components/admin/RideOpsPanel.tsx`, dikemas kini setiap 10 saat):
+  - **Peta:** pemandu bebas (hijau), pemandu dalam perjalanan (kuning) dan tempahan menunggu (merah).
+  - **Tempahan terbuka:** status, harga dan pemandu. Untuk tempahan yang masih mencari pemandu, butang **"Tawar"** menawarkannya kepada pemandu bebas pilihan admin selama 60 saat (`admin_assign_trip`); pemandu masih perlu menerima.
+  - **Pemandu online:** status, masa lokasi terakhir, WhatsApp, dan butang **"Offline"** (`admin_driver_offline`).
+- **R6, Admin → Ride rintis → Insiden:** SOS dahulu, kemudian insiden terbuka. Setiap insiden menunjukkan butiran, nombor pemandu, pautan lokasi, dan butang **"Selesai"** (nota tindakan wajib; `admin_handle_incident`). Kiraan merah tab Ride rintis = permohonan pemandu + insiden terbuka (`admin_counts.ride`).
+- **Migrasi:** `supabase/migrations/20261222000000_ride_r5_r6.sql` (aditif). Jadual `ride_incidents` tiada akses terus; hanya melalui fungsi.
+- **Privasi:** Dasar Privasi BM/EN dikemas kini.

@@ -7,6 +7,7 @@ import { DemoHeader, DriverCard, PlaceSearchBox } from '@/components/rideDemo/Ri
 import { RideSearchScreen } from '@/components/rideDemo/RideSearchScreen';
 import { PilotPickupNotice } from '@/components/rideDemo/PilotPickupNotice';
 import { TripChat } from '@/components/rideDemo/TripChat';
+import { SafetyButton } from '@/components/rideDemo/SafetySheet';
 import { CancelReasons } from '@/components/rideDemo/CancelReasons';
 import { TripPaymentPanel } from '@/components/payments/TripPaymentPanel';
 import { fetchPilotInfo } from '@/services/ridePilotService';
@@ -1028,6 +1029,9 @@ export function RideDemoPage() {
                 </button>
               )}
               {mode === 'real' && tripId && <TripChat tripId={tripId} role="passenger" />}
+              {mode === 'real' && tripId && (
+                <SafetyButton trip={{ id: tripId, role: 'passenger', vehicle: driverInfo.vehicle, plate: driverInfo.plate, pickupName: leg?.pickupName, destName: leg?.destName }} here={fix?.coordinates ?? null} />
+              )}
               {phase !== 'trip' &&
                 (cancelAsk && mode === 'real' && tripId ? (
                   cancelReasons(true)
@@ -1044,6 +1048,9 @@ export function RideDemoPage() {
               <CheckCircle2 className="mx-auto size-10 text-jade-500" />
               <p className="text-lg font-black">{service === 'hourly' ? t('Lawatan selesai', 'Tour finished') : t('Anda telah tiba', 'You have arrived')}</p>
               {mode === 'real' && tripId && <TripPaymentPanel tripId={tripId} live={live} />}
+              {mode === 'real' && tripId && (
+                <SafetyButton mode="report" trip={{ id: tripId, role: 'passenger', vehicle: driverInfo.vehicle, plate: driverInfo.plate, pickupName: leg?.pickupName, destName: leg?.destName }} here={fix?.coordinates ?? null} />
+              )}
               {mode === 'real' && neg?.agreed_fare != null ? (
                 <div className="text-left">
                   <FareBreakdown n={neg} perspective="passenger" />

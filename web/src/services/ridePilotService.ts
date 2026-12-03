@@ -243,3 +243,82 @@ export async function settleCommission(applicationId: string, note?: string): Pr
   if (error) throw pilotError(error);
   return Number(data);
 }
+
+/* ─── R5/R6: incidents and live operations (admin) ─── */
+export interface RideIncident {
+  id: string;
+  trip_id: string | null;
+  reporter_role: 'passenger' | 'driver';
+  kind: 'sos' | 'safety' | 'harassment' | 'accident' | 'vehicle' | 'payment' | 'other';
+  note: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  vehicle: string | null;
+  plate: string | null;
+  pickup_name: string | null;
+  dest_name: string | null;
+  status: 'open' | 'handled';
+  admin_note: string | null;
+  handled_at: string | null;
+  created_at: string;
+}
+export interface LiveDriver {
+  application_id: string | null;
+  name: string;
+  phone: string | null;
+  approved: boolean;
+  vehicle: string;
+  plate: string;
+  category: string | null;
+  lat: number | null;
+  lng: number | null;
+  position_at: string | null;
+  busy: boolean;
+}
+export interface LiveTrip {
+  id: string;
+  status: 'requested' | 'accepted' | 'arrived' | 'in_trip';
+  service_type: string;
+  category: string | null;
+  pickup_name: string | null;
+  pickup_lat: number;
+  pickup_lng: number;
+  dest_name: string | null;
+  fare: number | null;
+  created_at: string;
+  scheduled_at: string | null;
+  driver_name: string | null;
+  driver_plate: string | null;
+  offered_to: string | null;
+  offer_expires_at: string | null;
+}
+export interface RideLive {
+  drivers: LiveDriver[];
+  trips: LiveTrip[];
+  incidents_open: number;
+}
+export async function fetchIncidents(): Promise<RideIncident[]> {
+  const { data, error } = await client().rpc('admin_ride_incidents');
+  if (error) throw pilotError(error);
+  return (data ?? []) as RideIncident[];
+}
+export async function handleIncident(id: string, note: string): Promise<void> {
+  const { error } = await client().rpc('admin_handle_incident', { p_id: id, p_note: note });
+  if (error) throw pilotError(error);
+  adminChanged();
+}
+export async function fetchRideLive(): Promise<RideLive> {
+  const { data, error } = await client().rpc('admin_ride_live');
+  if (error) throw pilotError(error);
+  return data as RideLive;
+}
+export async function assignTrip(tripId: string, applicationId: string): Promise<void> {
+  const { error } = await client().rpc('admin_assign_trip', { p_trip: tripId, p_application: applicationId });
+  if (error) throw new Error(error.hint === 'busy' ? 'Pemandu sedang dalam perjalanan lain.' : error.hint === 'offline' ? 'Pemandu offline.' : error.hint === 'closed' ? 'Tempahan sudah tidak menunggu.' : error.message);
+}
+export async function forceDriverOffline(applicationId: string): Promise<void> {
+  const { error } = await client().rpc('admin_driver_offline', { p_application: applicationId });
+  if (error) throw pilotError(error);
+}
