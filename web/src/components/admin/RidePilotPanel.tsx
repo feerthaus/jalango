@@ -231,7 +231,7 @@ function Commissions() {
   return (
     <div className="space-y-2">
       <p className="text-sm">
-        Komisen belum dijelaskan: <b>RM{total.toFixed(2)}</b>. Pemandu bayar ke DuitNow QR syarikat; selepas semak penyata bank, tekan "Tanda dijelaskan".
+        Komisen belum dijelaskan: <b>RM{total.toFixed(2)}</b>. Pemandu bayar setiap Isnin ke DuitNow QR syarikat dengan no. plat sebagai rujukan; padankan no. plat dan jumlah dalam penyata bank, kemudian tekan "Tanda dijelaskan".
       </p>
       {items.length === 0 ? (
         <EmptyState icon={Check} title="Tiada komisen">Komisen muncul selepas pemandu menanda tambang diterima.</EmptyState>

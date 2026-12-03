@@ -48,8 +48,8 @@ export function DriverPaymentPanel({ tripId }: { tripId: string }) {
       )}
       <p className="text-[11px] text-ink-500">
         {t(
-          `Penumpang bayar terus kepada anda (DuitNow QR anda atau tunai). Semak notifikasi bank sebelum tekan "Diterima (QR)". Komisen JalanGo ${Math.round(p.commission_rate * 100)}%: ${rm(p.commission)}, dijelaskan setiap minggu.`,
-          `The passenger pays you directly (your DuitNow QR or cash). Check your bank notification before tapping "Received (QR)". JalanGo commission ${Math.round(p.commission_rate * 100)}%: ${rm(p.commission)}, settled weekly.`,
+          `Penumpang bayar terus kepada anda (DuitNow QR anda atau tunai). Semak notifikasi bank sebelum tekan "Diterima (QR)". Komisen JalanGo ${Math.round(p.commission_rate * 100)}%: ${rm(p.commission)}, dibayar kepada JalanGo setiap Isnin (QR di Sejarah).`,
+          `The passenger pays you directly (your DuitNow QR or cash). Check your bank notification before tapping "Received (QR)". JalanGo commission ${Math.round(p.commission_rate * 100)}%: ${rm(p.commission)}, paid to JalanGo every Monday (QR in History).`,
         )}
       </p>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}

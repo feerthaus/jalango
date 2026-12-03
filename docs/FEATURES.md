@@ -972,3 +972,9 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 ## Pembaikan kecil (3 Dis 2026)
 - Migrasi `20261223000000_search_path_fix.sql`: fungsi `ride_driver_required_docs()` kini `set search_path = ''` (amaran penasihat Supabase). Badan dan hak sama.
 - Padam akaun kini juga membuang fail **dokumen pengesahan bisnes** (bucket peribadi `operator-docs`, folder `<user id>/` dan setiap laluan dalam `operator_documents`) sebelum akaun dipadam, sama seperti dokumen pemandu. Kod: `server/src/routes/account.ts` `removeOperatorDocs` (+ ujian). Dasar privasi BM/EN dikemas kini.
+
+## Bayaran komisen pemandu (3 Dis 2026)
+- Keputusan pemilik: komisen 9% dibayar **setiap Isnin** ke **DuitNow QR syarikat** (Circuit Tree Labs Services), dengan **no. plat** sebagai rujukan bayaran. Pendaftaran pemandu percuma. Rintis hanya untuk pemandu ber-EVP (tiada laluan permit teksi).
+- Mod pemandu (rintis): peringatan "Komisen JalanGo tertunggak: RMx · bayar setiap Isnin" di skrin utama; tekan untuk Sejarah, yang kini menunjuk kad bayaran (jumlah tepat, rujukan no. plat, semak nama penerima, QR dan butang Simpan QR). Kod: `web/src/components/payments/CommissionPayCard.tsx`.
+- Teks "setiap minggu" pada panel bayaran pemandu dan borang /pemandu kini "setiap Isnin". Admin › Ride Rintis › Komisen: padankan no. plat dan jumlah dalam penyata bank sebelum "Tanda dijelaskan".
+- Tiada perubahan pangkalan data atau server.
