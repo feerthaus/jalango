@@ -16,14 +16,17 @@ export interface SharePromptState {
 }
 
 export const SHARE_PROMPT = { minArrivals: 2, gapDays: 14 } as const;
+/** "Sokong JalanGo" after a trip: later and rarer than the share prompt (5th trip, at most monthly). */
+export const SUPPORT_PROMPT = { minArrivals: 5, gapDays: 30 } as const;
 const KEY = 'jalango:share-prompt';
+const SUPPORT_KEY = 'jalango:support-prompt';
 const DAY = 86_400_000;
 
 export const EMPTY_PROMPT: SharePromptState = { arrivals: 0, lastAskedAt: null, optedOut: false, shared: false };
 
-export function shouldAskToShare(s: SharePromptState, now: number): boolean {
-  if (s.optedOut || s.shared || s.arrivals < SHARE_PROMPT.minArrivals) return false;
-  return s.lastAskedAt === null || now - s.lastAskedAt >= SHARE_PROMPT.gapDays * DAY;
+export function shouldAskToShare(s: SharePromptState, now: number, rule: { minArrivals: number; gapDays: number } = SHARE_PROMPT): boolean {
+  if (s.optedOut || s.shared || s.arrivals < rule.minArrivals) return false;
+  return s.lastAskedAt === null || now - s.lastAskedAt >= rule.gapDays * DAY;
 }
 
 export function parsePromptState(raw: string | null): SharePromptState {
@@ -41,17 +44,17 @@ export function parsePromptState(raw: string | null): SharePromptState {
   }
 }
 
-export function loadPromptState(): SharePromptState {
+export function loadPromptState(key: 'share' | 'support' = 'share'): SharePromptState {
   try {
-    return parsePromptState(localStorage.getItem(KEY));
+    return parsePromptState(localStorage.getItem(key === 'share' ? KEY : SUPPORT_KEY));
   } catch {
     return EMPTY_PROMPT;
   }
 }
 
-export function savePromptState(s: SharePromptState): void {
+export function savePromptState(s: SharePromptState, key: 'share' | 'support' = 'share'): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(key === 'share' ? KEY : SUPPORT_KEY, JSON.stringify(s));
   } catch {
     /* private mode: the prompt just won't remember */
   }

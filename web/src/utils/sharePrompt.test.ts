@@ -23,3 +23,15 @@ describe('share prompt after a trip', () => {
     expect(parsePromptState('{"arrivals":3.7,"lastAskedAt":"x","optedOut":"yes","shared":true}')).toEqual({ arrivals: 3, lastAskedAt: null, optedOut: false, shared: true });
   });
 });
+
+describe('support prompt rule', () => {
+  it('asks from the 5th trip, at most every 30 days', async () => {
+    const { shouldAskToShare, SUPPORT_PROMPT, EMPTY_PROMPT } = await import('./sharePrompt');
+    const now = Date.parse('2026-12-03T00:00:00Z');
+    expect(shouldAskToShare({ ...EMPTY_PROMPT, arrivals: 4 }, now, SUPPORT_PROMPT)).toBe(false);
+    expect(shouldAskToShare({ ...EMPTY_PROMPT, arrivals: 5 }, now, SUPPORT_PROMPT)).toBe(true);
+    expect(shouldAskToShare({ ...EMPTY_PROMPT, arrivals: 9, lastAskedAt: now - 20 * 86_400_000 }, now, SUPPORT_PROMPT)).toBe(false);
+    expect(shouldAskToShare({ ...EMPTY_PROMPT, arrivals: 9, lastAskedAt: now - 31 * 86_400_000 }, now, SUPPORT_PROMPT)).toBe(true);
+    expect(shouldAskToShare({ ...EMPTY_PROMPT, arrivals: 9, optedOut: true }, now, SUPPORT_PROMPT)).toBe(false);
+  });
+});
