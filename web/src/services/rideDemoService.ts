@@ -512,3 +512,9 @@ export const markPaid = (tripId: string, method: 'qr' | 'cash') => rpc<boolean>(
 export async function driverEarnings(): Promise<DriverEarnings | null> {
   return (await rpc<DriverEarnings[]>('ride_driver_earnings'))[0] ?? null;
 }
+
+/* ─── R5: safety ─── */
+export type IncidentKind = 'sos' | 'safety' | 'harassment' | 'accident' | 'vehicle' | 'payment' | 'other';
+export const reportIncident = (tripId: string, kind: IncidentKind, note: string | null, at: Coordinates | null) =>
+  rpc<string>('ride_report_incident', { p_trip: tripId, p_kind: kind, p_note: note, p_lat: at?.lat ?? null, p_lng: at?.lng ?? null });
+export const ratePassenger = (tripId: string, stars: number) => rpc<boolean>('ride_rate_passenger', { p_trip: tripId, p_stars: stars });

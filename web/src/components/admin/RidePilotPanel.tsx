@@ -25,6 +25,7 @@ import {
 import { parseLatLng, polygonToText, textToPolygon } from '@/utils/pilotZones';
 import { namesMatch } from '@/utils/duitnow';
 import { QrImage } from '@/components/payments/QrImage';
+import { RideIncidentsPanel, RideOpsPanel } from './RideOpsPanel';
 
 const ORDER: DriverStatus[] = ['pending', 'needs_info', 'approved', 'suspended', 'rejected'];
 const fmt = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '–');
@@ -32,17 +33,17 @@ const EXPIRY_LABEL = { licence_expires_on: 'Lesen memandu', psv_expires_on: 'PSV
 
 /** Admin → Ride rintis: pilot settings, zones and pickup points (R1), and driver applications (R2). */
 export function RidePilotPanel() {
-  const [section, setSection] = useState<'drivers' | 'commission' | 'zones'>('drivers');
+  const [section, setSection] = useState<'ops' | 'incidents' | 'drivers' | 'commission' | 'zones'>('ops');
   return (
     <>
-      <div className="mb-3 flex gap-2">
-        {(['drivers', 'commission', 'zones'] as const).map((s) => (
+      <div className="mb-3 flex flex-wrap gap-2">
+        {(['ops', 'incidents', 'drivers', 'commission', 'zones'] as const).map((s) => (
           <button key={s} type="button" onClick={() => setSection(s)} aria-pressed={section === s} className={cn('rounded-full px-3 py-1 text-xs font-semibold', section === s ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900' : 'bg-ink-100 dark:bg-ink-800')}>
-            {s === 'drivers' ? 'Pemandu' : s === 'commission' ? 'Komisen' : 'Zon & tetapan'}
+            {s === 'ops' ? 'Operasi' : s === 'incidents' ? 'Insiden' : s === 'drivers' ? 'Pemandu' : s === 'commission' ? 'Komisen' : 'Zon & tetapan'}
           </button>
         ))}
       </div>
-      {section === 'drivers' ? <DriverReview /> : section === 'commission' ? <Commissions /> : <ZonesAndSettings />}
+      {section === 'ops' ? <RideOpsPanel /> : section === 'incidents' ? <RideIncidentsPanel /> : section === 'drivers' ? <DriverReview /> : section === 'commission' ? <Commissions /> : <ZonesAndSettings />}
     </>
   );
 }

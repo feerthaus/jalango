@@ -41,7 +41,7 @@ import type { ReportType } from '@/types';
 const ADMIN_TABS = ['stats', 'growth', 'poi', 'operators', 'listings', 'ride', 'flags', 'photos', 'feedback', 'search', 'areas'] as const;
 type AdminTab = (typeof ADMIN_TABS)[number];
 
-const TAB_COUNT = { operators: 'operators', listings: 'listings', ride: 'drivers', flags: 'flags', photos: 'photos', feedback: 'feedback', search: 'search' } as const;
+const TAB_COUNT = { operators: 'operators', listings: 'listings', ride: 'ride', flags: 'flags', photos: 'photos', feedback: 'feedback', search: 'search' } as const;
 
 /** Moderation queue + feedback inbox. Only usable by users in public.admins (enforced in the database). */
 export function AdminPage() {
