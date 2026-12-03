@@ -7,7 +7,7 @@ import { DemoHeader } from '@/components/rideDemo/RideDemoParts';
 import { TripChat } from '@/components/rideDemo/TripChat';
 import { SafetyButton } from '@/components/rideDemo/SafetySheet';
 import { DriverPaymentPanel } from '@/components/payments/DriverPaymentPanel';
-import { DUITNOW_QR } from '@/components/support/SupportCard';
+import { CommissionPayCard } from '@/components/payments/CommissionPayCard';
 import { CancelReasons } from '@/components/rideDemo/CancelReasons';
 import { fetchPilotInfo } from '@/services/ridePilotService';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
@@ -99,6 +99,15 @@ export function DriverDemoPage() {
   // R4: the trip just finished, to confirm its payment; earnings and commission owed
   const [paidTrip, setPaidTrip] = useState<string | null>(null);
   const [earnings, setEarnings] = useState<DriverEarnings | null>(null);
+  const openHistory = () =>
+    void Promise.all([driverHistory().catch(() => []), driverEarnings().catch(() => null)]).then(([h, e]) => {
+      setEarnings(e);
+      setHistory(h);
+    });
+  // Commission still owed (pilot): a reminder on the main screen, details in History
+  useEffect(() => {
+    if (live) void driverEarnings().then(setEarnings).catch(() => undefined);
+  }, [live]);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [, tick] = useState(0);
   const seenOffers = useRef(new Set<string>());
@@ -243,12 +252,7 @@ export function DriverDemoPage() {
           <>
             <button
               type="button"
-              onClick={() =>
-                void Promise.all([driverHistory().catch(() => []), driverEarnings().catch(() => null)]).then(([h, e]) => {
-                  setEarnings(e);
-                  setHistory(h);
-                })
-              }
+              onClick={openHistory}
               aria-label={t('Sejarah & pendapatan', 'History & earnings')}
               className="grid size-7 place-items-center rounded-full bg-ink-500/10"
             >
@@ -283,6 +287,14 @@ export function DriverDemoPage() {
                   <Power className="size-4" /> {profile.online ? t('Offline', 'Go offline') : t('Online', 'Go online')}
                 </button>
               </div>
+              {earnings && earnings.commission_owed > 0 && (
+                <button type="button" onClick={openHistory} className="w-full rounded-xl bg-amber-400/15 p-2.5 text-left text-xs ring-1 ring-amber-500/30">
+                  <b>
+                    {t('Komisen JalanGo tertunggak', 'JalanGo commission owed')}: RM{Number(earnings.commission_owed).toFixed(2)}
+                  </b>{' '}
+                  · {t('bayar setiap Isnin. Tekan untuk QR.', 'pay every Monday. Tap for the QR.')}
+                </button>
+              )}
               {!profile.online &&
                 (live ? (
                   <p className="rounded-xl bg-jade-500/10 p-3 text-xs">
@@ -531,13 +543,7 @@ export function DriverDemoPage() {
                 <p>
                   {t('Komisen JalanGo belum dijelaskan', 'JalanGo commission not yet settled')}: <b>{rmx(earnings.commission_owed)}</b> ({t(`${earnings.owed_trips} perjalanan`, `${earnings.owed_trips} trips`)})
                 </p>
-                {earnings.commission_owed > 0 && (
-                  <details>
-                    <summary className="cursor-pointer text-xs font-semibold text-jade-700 dark:text-jade-300">{t('Cara jelaskan komisen', 'How to settle the commission')}</summary>
-                    <p className="mt-1 text-xs text-ink-500">{t('Setiap minggu, bayar jumlah di atas ke DuitNow QR Circuit Tree Labs Services (pengendali JalanGo). Admin akan tandakan dijelaskan.', 'Each week, pay the amount above to the DuitNow QR of Circuit Tree Labs Services (which runs JalanGo). An admin will mark it settled.')}</p>
-                    <img src={DUITNOW_QR} alt={t('DuitNow QR Circuit Tree Labs Services', 'DuitNow QR of Circuit Tree Labs Services')} className="mx-auto mt-2 w-40 rounded-xl bg-white p-2" width={1024} height={1024} />
-                  </details>
-                )}
+                {earnings.commission_owed > 0 && <CommissionPayCard owed={earnings.commission_owed} trips={earnings.owed_trips} plate={profile.plate} />}
                 {earnings.last_settled_at && <p className="text-[11px] text-ink-500">{t('Penjelasan terakhir', 'Last settled')}: {new Date(earnings.last_settled_at).toLocaleDateString(lang === 'en' ? 'en-MY' : 'ms-MY')}</p>}
               </div>
             )}

@@ -406,8 +406,8 @@ function DuitNowSection({ app, onSaved }: { app: DriverApplication; onSaved: (a:
       <p className="font-bold">{t('3. DuitNow QR untuk terima bayaran', '3. DuitNow QR to receive payments')}</p>
       <p className="text-xs text-ink-500">
         {t(
-          'Penumpang membayar terus kepada anda melalui DuitNow QR anda, atau tunai. Muat naik tangkapan skrin QR "Terima" daripada app bank anda, dan/atau daripada Touch \'n Go eWallet. Sekurang-kurangnya satu diperlukan. Penumpang tempahan anda akan nampak QR dan nama akaun selepas perjalanan bermula. Komisen JalanGo 9% dijelaskan setiap minggu.',
-          'Passengers pay you directly by your DuitNow QR, or cash. Upload a screenshot of the "Receive" QR from your bank app and/or Touch \'n Go eWallet. At least one is needed. Your booking’s passengers see the QR and account name once the trip starts. JalanGo’s 9% commission is settled weekly.',
+          'Penumpang membayar terus kepada anda melalui DuitNow QR anda, atau tunai. Muat naik tangkapan skrin QR "Terima" daripada app bank anda, dan/atau daripada Touch \'n Go eWallet. Sekurang-kurangnya satu diperlukan. Penumpang tempahan anda akan nampak QR dan nama akaun selepas perjalanan bermula. Komisen JalanGo 9% dibayar setiap Isnin melalui DuitNow QR syarikat (ditunjuk dalam mod pemandu).',
+          'Passengers pay you directly by your DuitNow QR, or cash. Upload a screenshot of the "Receive" QR from your bank app and/or Touch \'n Go eWallet. At least one is needed. Your booking’s passengers see the QR and account name once the trip starts. JalanGo’s 9% commission is paid every Monday by the company DuitNow QR (shown in driver mode).',
         )}
       </p>
       <QrSlot app={app} slot="bank" onSaved={onSaved} />
