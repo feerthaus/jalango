@@ -993,3 +993,13 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - GitHub Actions **Driver app (Android)** membina APK debug untuk diuji terus di telefon Android (tanpa akaun Play). Perubahan dalam `driver-app/` sahaja tidak mencetuskan deploy Netlify.
 - Belum: tanda tangan untuk Google Play / App Store (perlu akaun pembangun), push notification sebenar (perlu projek Firebase). Langkah penerbitan dalam `driver-app/README.md`.
 - Dasar Privasi BM/EN dikemas kini (lokasi latar belakang semasa online).
+
+## Ringkaskan panel laluan sebelum Mula (4 Dis 2026)
+- Panel pilihan laluan kini ada butang **ringkaskan** (anak panah ke bawah, di sebelah nama destinasi). Panel mengecil menjadi satu bar kecil di bawah: masa dan jarak laluan dipilih, nama destinasi, dan butang **Mula**; peta dibingkai semula supaya seluruh laluan kelihatan.
+- Tekan bar itu untuk buka semula semua pilihan laluan. Kod: `web/src/components/navigation/RoutePanel.tsx`, `web/src/components/map/RouteLayer.tsx`. Tiada perubahan server atau pangkalan data.
+
+## Titik ambil "lokasi saya": tempat anda berada sekarang (4 Dis 2026)
+- Ride: "lokasi saya" kini mencari **restoran/kedai makan** juga, selain kedai serbaneka dan stesen minyak (dalam 300 m). Tempat dalam **50 m** dianggap tempat anda berada sekarang dan dipaparkan sebagai **"Di Vicmoro Restaurant"** (bukan "Dekat"); selebihnya, kedai serbaneka dan stesen minyak diutamakan kerana mudah dilihat dari jalan.
+- **"Bukan di sini? Pilih:"** menunjuk sehingga 3 tempat lain berdekatan untuk dipilih (GPS dalam bangunan kadang-kadang tersasar).
+- Butang sasaran (lokasi semasa) kini mengambil GPS baharu dan mencari semula tempat terdekat, dengan penunjuk "Mencari tempat terdekat…".
+- Nama tempat bergantung pada data Mapbox; tempat yang tiada boleh ditambah di Admin › Carian. Kod: `web/src/utils/pickupLandmark.ts` (`landmarkCandidates`, + ujian), `web/src/pages/RideDemoPage.tsx`.
