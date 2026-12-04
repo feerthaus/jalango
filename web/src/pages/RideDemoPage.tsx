@@ -14,7 +14,7 @@ import { fetchPilotInfo } from '@/services/ridePilotService';
 import { ApiError } from '@/services/apiClient';
 import { pickupAllowed, type PilotInfo } from '@/utils/pilotZones';
 import { reverseGeocode, searchNearbyCategory } from '@/services/geocodingService';
-import { landmarkDistance, nearestLandmark, streetLabel, type Landmark } from '@/utils/pickupLandmark';
+import { AT_PLACE_M, landmarkCandidates, landmarkDistance, streetLabel, type Landmark } from '@/utils/pickupLandmark';
 import { useRideMap } from '@/components/rideDemo/useRideMap';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from '@/contexts/LocationContext';
@@ -154,6 +154,10 @@ export function RideDemoPage() {
   const [hereName, setHereName] = useState<string | null>(null);
   // the nearest well-known premises (7-Eleven, KK Mart, petrol station…), so the driver can find the passenger
   const [landmark, setLandmark] = useState<Landmark | null>(null);
+  // other premises nearby the passenger can pick instead ("not here? choose")
+  const [landmarks, setLandmarks] = useState<Landmark[]>([]);
+  const [findingLandmark, setFindingLandmark] = useState(false);
+  const [landmarkRun, setLandmarkRun] = useState(0);
   const [quick, setQuick] = useState(false);
   const [pax, setPax] = useState(1);
   const [userPickedCat, setUserPickedCat] = useState(false);
@@ -202,24 +206,43 @@ export function RideDemoPage() {
     const at = fixRef.current?.coordinates;
     if (!hereKey || !at) return;
     const ctl = new AbortController();
+    setFindingLandmark(true);
     void (async () => {
-      const [rev, shops] = await Promise.all([reverseGeocode(at, ctl.signal).catch(() => null), searchNearbyCategory('convenience', at, ctl.signal).catch(() => [])]);
-      let lm = nearestLandmark(shops, at);
-      if (!lm) lm = nearestLandmark(await searchNearbyCategory('petrol', at, ctl.signal).catch(() => []), at);
+      // the restaurant / shop the passenger is in, else the nearest premises a driver can spot
+      const near = (c: 'convenience' | 'petrol' | 'food') => searchNearbyCategory(c, at, ctl.signal).catch(() => []);
+      const [rev, shops, petrol, food] = await Promise.all([reverseGeocode(at, ctl.signal).catch(() => null), near('convenience'), near('petrol'), near('food')]);
       if (ctl.signal.aborted) return;
+      const list = landmarkCandidates(
+        [
+          { kind: 'shop', places: shops },
+          { kind: 'petrol', places: petrol },
+          { kind: 'food', places: food },
+        ],
+        at,
+      );
       setHereName(streetLabel(rev));
-      setLandmark(lm);
+      setLandmarks(list);
+      setLandmark(list[0] ?? null);
+      setFindingLandmark(false);
     })();
-    return () => ctl.abort();
-  }, [hereKey]);
+    return () => {
+      ctl.abort();
+      setFindingLandmark(false);
+    };
+  }, [hereKey, landmarkRun]);
   /** "my location" for the driver: nearest premises + street, never a bare postcode */
-  const myTitle = landmark ? t(`Dekat ${landmark.name}`, `Near ${landmark.name}`) : (hereName ?? t('Lokasi anda', 'Your location'));
+  const myTitle = landmark
+    ? landmark.meters <= AT_PLACE_M
+      ? t(`Di ${landmark.name}`, `At ${landmark.name}`)
+      : t(`Dekat ${landmark.name}`, `Near ${landmark.name}`)
+    : (hereName ?? t('Lokasi anda', 'Your location'));
   const mySubtitle = landmark ? [landmarkDistance(landmark.meters), hereName].filter(Boolean).join(' · ') : null;
   const myLocationName = landmark && hereName ? `${myTitle}, ${hereName}` : myTitle;
   const useCurrentLocation = () => {
     setPickupPlace(null);
     setEditPickup(false);
     request();
+    setLandmarkRun((n) => n + 1);
     map.centerOn(here);
   };
 
@@ -628,7 +651,7 @@ export function RideDemoPage() {
                       <button type="button" onClick={() => (service === 'p2p' ? setSearchOpen('pickup') : setEditPickup(true))} aria-label={t('Tukar titik ambil', 'Change pickup point')} className="min-w-0 flex-1 text-left">
                         <span className="block text-[11px] text-ink-500">{t('Ambil di', 'Pick up at')}</span>
                         <span className="block truncate font-semibold">{pickupPlace?.name ?? myTitle}</span>
-                        {!pickupPlace && mySubtitle && <span className="block truncate text-xs text-ink-500">{mySubtitle}</span>}
+                        {!pickupPlace && (findingLandmark ? <span className="block truncate text-xs text-ink-500">{t('Mencari tempat terdekat…', 'Finding the nearest place…')}</span> : mySubtitle && <span className="block truncate text-xs text-ink-500">{mySubtitle}</span>)}
                       </button>
                       <button
                         type="button"
@@ -637,8 +660,20 @@ export function RideDemoPage() {
                         aria-pressed={!pickupPlace}
                         className={cn('grid size-10 shrink-0 place-items-center rounded-full', pickupPlace ? 'bg-jade-500 text-ink-950' : 'bg-jade-500/15 text-jade-700 dark:text-jade-300')}
                       >
-                        <LocateFixed className="size-5" />
+                        {findingLandmark && !pickupPlace ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />}
                       </button>
+                    </div>
+                  )}
+                  {!pickupPlace && !editPickup && landmarks.length > 1 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label={t('Tempat berdekatan', 'Nearby places')}>
+                      <span className="text-[11px] text-ink-500">{t('Bukan di sini? Pilih:', 'Not here? Choose:')}</span>
+                      {landmarks
+                        .filter((l) => l.name !== landmark?.name)
+                        .map((l) => (
+                          <button key={l.name} type="button" onClick={() => setLandmark(l)} className="max-w-[12rem] truncate rounded-full bg-ink-500/10 px-2.5 py-1 text-xs font-semibold">
+                            {l.name} · {landmarkDistance(l.meters)}
+                          </button>
+                        ))}
                     </div>
                   )}
                 </div>
