@@ -16,7 +16,7 @@ export const LEGAL = {
   registration: OPERATOR.registration,
   address: OPERATOR.address,
   contactEmail: read(import.meta.env.VITE_CONTACT_EMAIL),
-  lastUpdated: '3 December 2026',
+  lastUpdated: '4 December 2026',
   /** Region of the Supabase project that stores account and community data */
   dataRegion: 'Sydney, Australia (Supabase ap-southeast-2)',
 } as const;

@@ -76,7 +76,9 @@ export function AddressFinderSheet({ query, onClose, onDone }: { query: string; 
   }
 
   // Only an exact match is pinned; otherwise no guess (a wrong pin sends drivers to the wrong place)
-  const p = answer?.precision === 'exact' ? answer.place : null;
+  // "approx": the street the place's web page gives (pinned, clearly labelled)
+  const p = answer?.precision === 'exact' || answer?.precision === 'approx' ? answer.place : null;
+  const approx = answer?.precision === 'approx';
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -103,9 +105,12 @@ export function AddressFinderSheet({ query, onClose, onDone }: { query: string; 
           )}
           {p ? (
             <div className="rounded-2xl bg-ink-100 p-3 dark:bg-ink-800">
-              <span className="mb-1 inline-block rounded-full bg-jade-500 px-2 py-0.5 text-[11px] font-bold text-ink-950">{t('Lokasi tepat', 'Exact location')}</span>
+              <span className={approx ? 'mb-1 inline-block rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-ink-950' : 'mb-1 inline-block rounded-full bg-jade-500 px-2 py-0.5 text-[11px] font-bold text-ink-950'}>
+                {approx ? t('Anggaran: dari alamat di internet', 'Approximate: from an address online') : t('Lokasi tepat', 'Exact location')}
+              </span>
               <p className="font-bold">{p.name}</p>
               <p className="text-xs text-ink-500">{p.address}</p>
+              {approx && <p className="mt-1 text-[11px] text-amber-800 dark:text-amber-200">{t('Pin di jalan yang sama, mungkin bukan betul-betul di pintu. Semak setibanya di sana.', 'Pinned on the same street, maybe not right at the door. Check when you get there.')}</p>}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Button
                   className="py-2"
@@ -183,7 +188,7 @@ export function AddressFinderSheet({ query, onClose, onDone }: { query: string; 
             </div>
           )}
           <p className="text-[11px] leading-snug text-ink-400">
-            {t('AI hanya memberi pin bila lokasinya tepat, tapi masih boleh tersilap: semak sebelum bertolak. Teks carian dihantar ke Anthropic untuk diproses.', 'The AI only pins exact matches, but can still be wrong: check before you go. The search text is sent to Anthropic to process.')}
+            {t('AI hanya memberi pin bila tempat atau alamatnya dijumpai, tapi masih boleh tersilap: semak sebelum bertolak. Teks carian dihantar ke Anthropic untuk diproses.', 'The AI only pins a place or address it found, but can still be wrong: check before you go. The search text is sent to Anthropic to process.')}
             {` ${t(`${answer.remaining} carian AI lagi hari ini.`, `${answer.remaining} AI searches left today.`)}`}
           </p>
         </div>

@@ -5,7 +5,8 @@ import { adminChanged } from './adminCounts';
 
 /** AI address finder + people's suggestions for addresses our search can't find. */
 
-export type Precision = 'exact' | 'area' | 'not_found';
+/** exact: the place itself on our map; approx: the street its web page gives (not the door) */
+export type Precision = 'exact' | 'approx' | 'area' | 'not_found';
 
 export interface LocatedPlace {
   id: string;

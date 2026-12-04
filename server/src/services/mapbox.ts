@@ -168,7 +168,7 @@ async function searchBox(q: string, near: Coordinates | undefined, limit: number
 }
 
 /** Geocoding v6 knows many residential streets and addresses that the POI search doesn't. */
-async function geocodeStreets(q: string, near: Coordinates | undefined, limit: number): Promise<Place[]> {
+export async function geocodeStreets(q: string, near: Coordinates | undefined, limit: number): Promise<Place[]> {
   const url = new URL(`${GEOCODE}/forward`);
   url.searchParams.set('q', q);
   url.searchParams.set('country', 'my');
