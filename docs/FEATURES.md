@@ -1011,3 +1011,9 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - Alat baharu AI `find_address`: jika tempat itu tiada dalam peta (contoh bengkel kecil) tetapi laman web memberi **alamat jalan**, alamat itu dicari di Mapbox (geocoding v6) dan OpenStreetMap; hanya jalan/alamat dipulangkan. Ketepatan baharu **`approx`**: pin di jalan itu, berlabel kuning "Anggaran: dari alamat di internet · Pin di jalan yang sama, mungkin bukan betul-betul di pintu". Hasil `find_address` tidak pernah dikira "tepat"; `approx` untuk tempat yang bukan dari `find_address` tidak dipin.
 - **JalanGo belajar**: tempat yang ditemui AI (tepat atau anggaran) direkod dalam `search_misses` (nota "AI web (…): sumber", petunjuk nama + koordinat) supaya admin nampak "AI jumpa di web (semak dulu)" dalam Admin › Carian dan boleh tambah untuk semua orang. Tanpa akaun pengguna. Tiada migrasi.
 - Privasi BM/EN dikemas kini (carian AI bermula sendiri; tempat yang ditemui disimpan untuk semakan admin).
+
+## Admin › Statistik: kad "Sekarang" (4 Dis 2026)
+- Kad baharu di atas Statistik: **Sedang guna** (peranti dengan JalanGo terbuka dalam 5 minit terakhir), **Sedang navigasi** (dalam mod navigasi), **Pemandu dalam talian** (Ride: `online` dan lokasi dikemas kini dalam 10 minit). Dikemas kini sendiri setiap 30 saat.
+- Semasa app dibuka, telefon menghantar `ping_presence(p_device, p_state)` kira-kira setiap 2 minit dan terus bila navigasi bermula atau tamat. Keadaan "open" hanya dihantar bila halaman dipaparkan; "navigating" diteruskan selagi pemasa telefon berjalan. ID rawak yang sama seperti kiraan harian; tiada lokasi, akaun atau destinasi. Hanya keadaan terakhir disimpan (`app_presence`, satu baris setiap peranti). Ikut suis "Kira peranti ini dalam statistik".
+- Migrasi `20261224000000_app_presence.sql` (tambahan sahaja): jadual `app_presence`, `ping_presence` (anon), `admin_presence` (admin sahaja).
+- Privasi BM/EN dikemas kini.

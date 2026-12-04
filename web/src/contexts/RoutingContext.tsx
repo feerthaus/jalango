@@ -14,6 +14,7 @@ import type { Coordinates, Place, Route } from '@/types';
 import { buildRouteIndex, computeProgress, fastestIndex, pickRerouteIndex, projectOnRoute, type RouteIndex, type RouteProgress } from '@/utils/routeProgress';
 
 const computeAlongSafe = (index: RouteIndex, p: Coordinates, hint?: number) => projectOnRoute(index, p, hint).along;
+import { setNavigatingPresence } from '@/lib/activity';
 import { useLocation } from './LocationContext';
 import { useServiceStatus } from './ServiceStatusContext';
 
@@ -329,6 +330,9 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
       request();
     }
   }, [fix, status, selectedRoute, request]);
+
+  // Admin "Sekarang": count this device as navigating (no location or destination is sent)
+  useEffect(() => setNavigatingPresence(status === 'navigating'), [status]);
 
   // Keep the road route on the phone so a reopened app can continue without signal
   useEffect(() => {
