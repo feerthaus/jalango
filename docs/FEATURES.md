@@ -1017,3 +1017,6 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - Semasa app dibuka, telefon menghantar `ping_presence(p_device, p_state)` kira-kira setiap 2 minit dan terus bila navigasi bermula atau tamat. Keadaan "open" hanya dihantar bila halaman dipaparkan; "navigating" diteruskan selagi pemasa telefon berjalan. ID rawak yang sama seperti kiraan harian; tiada lokasi, akaun atau destinasi. Hanya keadaan terakhir disimpan (`app_presence`, satu baris setiap peranti). Ikut suis "Kira peranti ini dalam statistik".
 - Migrasi `20261224000000_app_presence.sql` (tambahan sahaja): jadual `app_presence`, `ping_presence` (anon), `admin_presence` (admin sahaja).
 - Privasi BM/EN dikemas kini.
+
+## Telefon admin tidak dikira dalam statistik (4 Dis 2026)
+- Bila akaun admin log masuk pada sesebuah telefon (`admin_status`), telefon itu ditanda (`jalango:admin-device` dalam storan peranti) dan tidak lagi dikira dalam kiraan harian, sumber kedatangan atau kad "Sekarang". Suis Profil → "Kira peranti ini dalam statistik" yang dihidupkan semula membuang tanda itu sehingga admin log masuk lagi. Tiada migrasi.
