@@ -1,6 +1,11 @@
 import { ArrowLeft, BadgeCheck, CalendarClock, ChevronRight, Clock, History, Loader2, LocateFixed, MapPin, Plane, Plus, Route as RouteIcon, X, Zap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AiAutoFind } from '@/components/search/AiAutoFind';
+import { GoogleMapsHelp } from '@/components/search/SearchPanel';
+import { useServiceStatus } from '@/contexts/ServiceStatusContext';
 import { usePlaceSearch } from '@/hooks/usePlaceSearch';
+import { looksLikeLinkOrCoords } from '@/services/geocodingService';
+import type { Place } from '@/types';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import type { TourStop } from '@/services/rideDemoService';
@@ -72,6 +77,10 @@ export function RideSearchScreen({
   const pinned = matchPinned(q, known);
   const pinnedNames = new Set(pinned.map((p) => p.name.toLowerCase()));
   const mapResults = results.filter((r) => !pinnedNames.has(r.name.toLowerCase()));
+  // JalanGo, Mapbox and OpenStreetMap (and the smart rewrite) found nothing: the AI searches the internet
+  const { server } = useServiceStatus();
+  const aiOn = Boolean(server?.ai);
+  const nothingFound = q.trim().length >= 3 && search.query === q.trim() && search.mode === 'live' && !search.loading && !search.aiTrying && !search.error && results.length === 0 && pinned.length === 0 && !looksLikeLinkOrCoords(q);
 
   useEffect(() => (startOn === 'pickup' ? pickRef : destRef).current?.focus(), [startOn]);
 
@@ -213,6 +222,11 @@ export function RideSearchScreen({
                 </button>
               </li>
             ))}
+            {nothingFound && (
+              <li className="py-3">
+                <AiOrGoogle query={q.trim()} aiOn={aiOn} onPick={(p) => pick({ name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng })} />
+              </li>
+            )}
           </ul>
         )}
 
@@ -283,4 +297,19 @@ export function RideSearchScreen({
       </div>
     </div>
   );
+}
+
+/** Nothing on our map: the AI looks online (signed in), and the last resort is pasting a Google Maps link. */
+function AiOrGoogle({ query, aiOn, onPick }: { query: string; aiOn: boolean; onPick: (p: Place) => void }) {
+  const [t] = useT();
+  const google = (
+    <div className="pt-1">
+      <p className="mb-2 text-sm text-ink-500">
+        {t('Tiada tempat ditemui untuk', 'No places found for')} “{query}”.
+      </p>
+      <GoogleMapsHelp query={query} />
+    </div>
+  );
+  if (!aiOn) return google;
+  return <AiAutoFind query={query} onPick={onPick} fallback={google} />;
 }

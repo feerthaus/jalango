@@ -1,6 +1,7 @@
 import { AlertTriangle, Clock, ExternalLink, Flag, Link2, SearchX, Star, Trash2, X, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PlaceRow } from '@/components/places/PlaceRow';
+import { AiAutoFind } from './AiAutoFind';
 import { DemoBadge } from '@/components/ui/DemoBadge';
 import { DEMO_PLACES } from '@/data/demoPlaces';
 import { useSavedPlaces } from '@/contexts/SavedPlacesContext';
@@ -192,22 +193,31 @@ function Results({ search, activeIndex, onSelect, onReport, onAsk, onFind, pendi
           </p>
         )}
         {search.mode === 'demo' && <p className="text-xs">{t('Data contoh luar talian hanya meliputi bandar dan mercu tanda utama Malaysia.', 'Offline sample data only covers major Malaysian cities and landmarks.')}</p>}
-        {!link && search.mode !== 'demo' && (
-          <>
-            {onFind && (
-              <button type="button" onClick={() => onFind(search.query)} className="flex items-center gap-1.5 rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white">
-                <Sparkles className="size-4" /> {t('Cari alamat dengan AI', 'Find the address with AI')}
-              </button>
-            )}
-            {onAsk && (
-              <button type="button" onClick={() => onAsk(search.query)} className="flex items-center gap-1.5 rounded-full bg-violet-500/10 px-3 py-1.5 text-sm font-semibold text-violet-700 dark:text-violet-300">
-                <Sparkles className="size-4" /> {t('Tanya pembantu AI', 'Ask the AI assistant')}
-              </button>
-            )}
-            <ReportButton onClick={() => onReport(search.query)} />
-            <GoogleMapsHelp query={search.query} />
-          </>
-        )}
+        {!link && search.mode !== 'demo' && (() => {
+          const findButton = onFind && (
+            <button type="button" onClick={() => onFind(search.query)} className="flex items-center gap-1.5 rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white">
+              <Sparkles className="size-4" /> {t('Cari alamat dengan AI', 'Find the address with AI')}
+            </button>
+          );
+          const rest = (
+            <div className="flex flex-col items-center gap-2">
+              {onAsk && (
+                <button type="button" onClick={() => onAsk(search.query)} className="flex items-center gap-1.5 rounded-full bg-violet-500/10 px-3 py-1.5 text-sm font-semibold text-violet-700 dark:text-violet-300">
+                  <Sparkles className="size-4" /> {t('Tanya pembantu AI', 'Ask the AI assistant')}
+                </button>
+              )}
+              <ReportButton onClick={() => onReport(search.query)} />
+              {/* last resort, after JalanGo, Mapbox, OpenStreetMap and the AI web search */}
+              <GoogleMapsHelp query={search.query} />
+            </div>
+          );
+          // AI on: it searches the internet by itself; signed-out people get the button (it asks them to sign in)
+          return onFind ? (
+            <AiAutoFind query={search.query} onPick={onSelect} signedOut={findButton} fallback={rest} />
+          ) : (
+            rest
+          );
+        })()}
       </div>
     );
   }
@@ -254,7 +264,7 @@ function Results({ search, activeIndex, onSelect, onReport, onAsk, onFind, pendi
  * Not here? Look it up in Google Maps (a plain link: no API, no Google data in JalanGo),
  * then share or copy the place's link and paste it into our search.
  */
-function GoogleMapsHelp({ query, compact }: { query: string; compact?: boolean }) {
+export function GoogleMapsHelp({ query, compact }: { query: string; compact?: boolean }) {
   const [t] = useT();
   const href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${query}, Malaysia`)}`;
   return (

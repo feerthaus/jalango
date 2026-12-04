@@ -186,7 +186,7 @@ function MissItem({ miss, onDone }: { miss: SearchMissRow; onDone: () => void })
         <p className="mt-2 flex items-start gap-1.5 text-sm">
           <MapPin className="mt-0.5 size-4 shrink-0 text-jade-600" />
           <span>
-            Pengguna tunjuk: <strong>{miss.hint_name ?? 'Lokasi'}</strong>{' '}
+            {miss.last_note?.startsWith('AI web') ? 'AI jumpa di web (semak dulu):' : 'Pengguna tunjuk:'} <strong>{miss.hint_name ?? 'Lokasi'}</strong>{' '}
             <a className="text-xs text-jade-700 underline dark:text-jade-300" href={`https://www.google.com/maps?q=${miss.hint_lat},${miss.hint_lng}`} target="_blank" rel="noopener noreferrer">
               {miss.hint_lat.toFixed(5)}, {miss.hint_lng.toFixed(5)}
             </a>
