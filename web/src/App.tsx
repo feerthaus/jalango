@@ -10,7 +10,7 @@ import { PrivacyPage } from '@/pages/legal/PrivacyPage';
 import { TermsPage } from '@/pages/legal/TermsPage';
 import { HomePage } from '@/pages/HomePage';
 import { useEffect } from 'react';
-import { pingActivity } from '@/lib/activity';
+import { PRESENCE_EVERY_MS, pingActivity, pingPresence } from '@/lib/activity';
 
 /** Pages with a map load mapbox-gl (~1.6 MB) only when opened, so the homepage and other light pages stay fast. */
 const page = (load: () => Promise<Record<string, unknown>>, name: string) => async () => ({ Component: (await load())[name] as React.ComponentType });
@@ -60,9 +60,19 @@ export function App() {
   // Anonymous daily check-in for the admin statistics (also when the app comes back on a new day)
   useEffect(() => {
     pingActivity();
-    const onVisible = () => document.visibilityState === 'visible' && pingActivity();
+    pingPresence();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      pingActivity();
+      pingPresence();
+    };
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    // "Sekarang" in Admin › Statistik: who has the app open / is navigating right now
+    const timer = window.setInterval(pingPresence, PRESENCE_EVERY_MS);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
   }, []);
   return (
     <AppProviders>

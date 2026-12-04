@@ -113,3 +113,40 @@ export function recordConversion(event: 'signup' | 'business_registered', userId
   }
   void supabase.rpc('record_conversion', { p_device: deviceId(), p_event: event }).then(undefined, () => undefined);
 }
+
+/**
+ * "Sekarang" (Admin › Statistik): while the app is open it checks in every
+ * ~2 minutes as "open" or "navigating", with the same random device ID.
+ * No location, account or destination is sent; only the latest state is kept.
+ */
+type Presence = 'open' | 'navigating';
+let presence: Presence = 'open';
+let presenceSent: { state: Presence; at: number } | null = null;
+export const PRESENCE_EVERY_MS = 120_000;
+
+export function pingPresence(): void {
+  if (!supabase || statsOptedOut()) return;
+  // A phone that is navigating keeps counting while its timers run; just browsing counts only while shown
+  if (presence === 'open' && typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+  const now = Date.now();
+  if (presenceSent && presenceSent.state === presence && now - presenceSent.at < PRESENCE_EVERY_MS - 10_000) return;
+  const id = deviceId();
+  if (!id) return;
+  presenceSent = { state: presence, at: now };
+  void supabase.rpc('ping_presence', { p_device: id, p_state: presence }).then(
+    ({ error }) => {
+      if (error) presenceSent = null;
+    },
+    () => {
+      presenceSent = null;
+    },
+  );
+}
+
+/** Navigation started or ended: tell the server straight away. */
+export function setNavigatingPresence(on: boolean): void {
+  const next: Presence = on ? 'navigating' : 'open';
+  if (next === presence) return;
+  presence = next;
+  pingPresence();
+}

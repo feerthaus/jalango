@@ -37,3 +37,17 @@ export async function fetchAdminStats(): Promise<AdminStats> {
   if (!s || !Array.isArray(s.daily) || s.daily.length === 0) throw new Error('Statistik tidak dapat dibaca. Cuba muat semula.');
   return s;
 }
+
+/** Admin "Sekarang": devices with the app open / navigating in the last 5 minutes. */
+export interface Presence {
+  open_now: number;
+  navigating_now: number;
+  drivers_online: number;
+}
+
+export async function fetchPresence(): Promise<Presence> {
+  if (!supabase) throw new Error('Not connected.');
+  const { data, error } = await supabase.rpc('admin_presence');
+  if (error) throw new Error(error.message);
+  return data as Presence;
+}

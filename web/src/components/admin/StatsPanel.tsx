@@ -2,7 +2,7 @@ import { Loader2, RefreshCw, Table2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { fetchAdminStats, type AdminStats, type DailyStat } from '@/services/adminStats';
+import { fetchAdminStats, fetchPresence, type AdminStats, type DailyStat, type Presence } from '@/services/adminStats';
 
 const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('ms-MY', { ...opts, timeZone: 'UTC' });
@@ -39,6 +39,8 @@ export function StatsPanel() {
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} /> Muat semula
         </Button>
       </div>
+
+      <LiveNow />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Tile label="Aktif hari ini" value={stats.active_today} sub={newToday ? `+${newToday} peranti baru` : undefined} />
@@ -186,4 +188,59 @@ export function niceMax(n: number): number {
   if (n <= 5) return 5;
   const p = 10 ** Math.floor(Math.log10(n));
   return [1, 2, 5, 10].map((m) => m * p).find((v) => v >= n)!;
+}
+
+/** "Sekarang": devices with JalanGo open / navigating in the last 5 minutes, refreshed every 30 s. */
+function LiveNow() {
+  const [now, setNow] = useState<Presence | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      fetchPresence()
+        .then((p) => {
+          if (!live) return;
+          setNow(p);
+          setFailed(false);
+        })
+        .catch(() => live && setFailed(true));
+    void load();
+    const timer = window.setInterval(() => document.visibilityState === 'visible' && void load(), 30_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+  return (
+    <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="flex items-center gap-2 text-sm font-bold">
+          <span className="relative flex size-2.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-jade-400 opacity-75" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-jade-500" />
+          </span>
+          Sekarang
+        </h3>
+        <span className="text-[11px] text-ink-500">5 minit terakhir · dikemas kini setiap 30 saat</span>
+      </div>
+      {failed && !now ? (
+        <p className="text-sm text-ink-500">Tak dapat dibaca. Cuba muat semula.</p>
+      ) : (
+        <dl className="grid grid-cols-3 gap-2 text-center">
+          <LiveFact label="Sedang guna" value={now?.open_now} />
+          <LiveFact label="Sedang navigasi" value={now?.navigating_now} />
+          <LiveFact label="Pemandu dalam talian" value={now?.drivers_online} />
+        </dl>
+      )}
+    </section>
+  );
+}
+
+function LiveFact({ label, value }: { label: string; value: number | undefined }) {
+  return (
+    <div className="rounded-xl bg-ink-50 px-2 py-3 dark:bg-ink-800/60">
+      <dd className="text-2xl font-black tabular-nums">{value ?? '–'}</dd>
+      <dt className="mt-0.5 text-[11px] leading-tight text-ink-500">{label}</dt>
+    </div>
+  );
 }
