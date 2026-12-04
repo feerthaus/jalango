@@ -1,9 +1,10 @@
-import { AlertTriangle, ArrowLeft, BadgeCheck, Car, Coins, Footprints, Megaphone, Waves, Gauge, LocateFixed, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, TrainFront, Utensils } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Car, ChevronDown, ChevronUp, Coins, Footprints, Megaphone, Waves, Gauge, LocateFixed, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, TrainFront, Utensils } from 'lucide-react';
 import { useMyVehicle } from '@/lib/vehicle';
 import { compareToFastest, tollEstimate } from '@/utils/tripCost';
 import { useWeatherWarnings } from '@/hooks/useWeatherWarnings';
 import { useRouteRisk } from '@/hooks/useRouteRisk';
 import { RouteRiskCard } from './RouteRiskCard';
+import { ROUTE_PANEL_EVENT } from '@/components/map/RouteLayer';
 import { Button } from '@/components/ui/Button';
 import { DemoBadge } from '@/components/ui/DemoBadge';
 import { useReports } from '@/contexts/ReportsContext';
@@ -37,6 +38,12 @@ const TRAIN_FROM_M = 2_000;
 export function RoutePanel() {
   const [t] = useT();
   const [alongOpen, setAlongOpen] = useState(false);
+  // Minimise the panel to look at the route on the map before starting
+  const [collapsed, setCollapsed] = useState(false);
+  const collapse = (on: boolean) => {
+    setCollapsed(on);
+    window.dispatchEvent(new CustomEvent(ROUTE_PANEL_EVENT, { detail: { collapsed: on } }));
+  };
   const verifiedFood = useVerifiedFoodOnRoute();
   const { setCategory: setAlongCategory } = useAlong();
   const { status, destination, routes, selectedIndex, selectRoute, mode, notice, avoidedFloods, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, setAvoidTolls, startNavigation, clearRoute, retry } = useRouting();
@@ -64,6 +71,31 @@ export function RoutePanel() {
   );
   const fastest = routes.reduce((min, r, i) => (r.durationSeconds < routes[min].durationSeconds ? i : min), 0);
 
+  const start = () => {
+    primeSpeech();
+    startNavigation();
+  };
+  const chosen = status === 'ready' ? routes[selectedIndex] : undefined;
+
+  if (collapsed && chosen && !showTrain) {
+    return (
+      <section aria-label={t('Pilihan laluan (diringkaskan)', 'Route options (minimised)')} className="glass pointer-events-auto flex animate-slide-up items-center gap-2 rounded-3xl p-2.5 shadow-float ring-1 ring-ink-900/5 dark:ring-white/10">
+        <button type="button" onClick={() => collapse(false)} aria-expanded={false} aria-label={t('Tunjuk pilihan laluan', 'Show route options')} className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-2 py-1 text-left hover:bg-ink-500/10">
+          <ChevronUp className="size-5 shrink-0 text-ink-500" />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-bold">
+              {formatDuration(chosen.durationSeconds)} · {formatDistance(chosen.distanceMeters)}
+            </span>
+            <span className="block truncate text-xs text-ink-500">{destination.name}</span>
+          </span>
+        </button>
+        <Button className="shrink-0 px-5 py-3 text-base" onClick={start}>
+          <Navigation className="size-5" fill="currentColor" /> {t('Mula', 'Start')}
+        </Button>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={t('Pilihan laluan', 'Route options')}
@@ -77,6 +109,11 @@ export function RoutePanel() {
           <p className="text-xs text-ink-500 dark:text-ink-400">{walking ? t('Jalan kaki dari lokasi anda ke', 'Walk from your location to') : t('Dari lokasi anda ke', 'From your location to')}</p>
           <h2 className="truncate font-bold">{destination.name}</h2>
         </div>
+        {chosen && !showTrain && (
+          <button type="button" onClick={() => collapse(true)} aria-expanded aria-label={t('Ringkaskan untuk lihat laluan di peta', 'Minimise to see the route on the map')} title={t('Lihat peta', 'See map')} className="grid size-10 shrink-0 place-items-center rounded-xl hover:bg-ink-100 dark:hover:bg-ink-800">
+            <ChevronDown className="size-5" />
+          </button>
+        )}
         {walking ? (
           <span className="flex items-center gap-1.5 rounded-xl bg-jade-500/10 px-2 py-1.5 text-xs font-semibold text-jade-700 dark:text-jade-300">
             <Footprints className="size-4" /> {t('Jalan kaki', 'Walking')}
@@ -188,10 +225,7 @@ export function RoutePanel() {
           </Button>
           <Button
             className="w-full py-3 text-base"
-            onClick={() => {
-              primeSpeech();
-              startNavigation();
-            }}
+            onClick={start}
           >
             <Navigation className="size-5" fill="currentColor" /> {t('Mula', 'Start')}
           </Button>

@@ -993,3 +993,7 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - GitHub Actions **Driver app (Android)** membina APK debug untuk diuji terus di telefon Android (tanpa akaun Play). Perubahan dalam `driver-app/` sahaja tidak mencetuskan deploy Netlify.
 - Belum: tanda tangan untuk Google Play / App Store (perlu akaun pembangun), push notification sebenar (perlu projek Firebase). Langkah penerbitan dalam `driver-app/README.md`.
 - Dasar Privasi BM/EN dikemas kini (lokasi latar belakang semasa online).
+
+## Ringkaskan panel laluan sebelum Mula (4 Dis 2026)
+- Panel pilihan laluan kini ada butang **ringkaskan** (anak panah ke bawah, di sebelah nama destinasi). Panel mengecil menjadi satu bar kecil di bawah: masa dan jarak laluan dipilih, nama destinasi, dan butang **Mula**; peta dibingkai semula supaya seluruh laluan kelihatan.
+- Tekan bar itu untuk buka semula semua pilihan laluan. Kod: `web/src/components/navigation/RoutePanel.tsx`, `web/src/components/map/RouteLayer.tsx`. Tiada perubahan server atau pangkalan data.

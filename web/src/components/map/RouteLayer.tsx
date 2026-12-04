@@ -7,6 +7,9 @@ import { useTheme, type ResolvedTheme } from '@/contexts/ThemeContext';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { buildRouteIndex, projectOnRoute, sliceRoute } from '@/utils/routeProgress';
 import { useTrainView } from '@/lib/trainView';
+
+/** Fired by the route panel when it is minimised or expanded, so the map can re-frame the routes. */
+export const ROUTE_PANEL_EVENT = 'jalango:route-panel';
 import type { Congestion, Route } from '@/types';
 
 const SOURCE = 'jg-routes';
@@ -243,28 +246,37 @@ export function RouteLayer() {
     };
   }, [map, selectRoute]);
 
-  // Frame all routes when a new set arrives (not while driving)
+  // Frame all routes when a new set arrives (not while driving), and again when
+  // the route panel is minimised or expanded (it covers less or more of the map)
   useEffect(() => {
     if (!map || navigating || routes.length === 0) return;
-    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
-    for (const r of routes)
-      for (const [lng, lat] of r.geometry.coordinates) {
-        minLng = Math.min(minLng, lng);
-        minLat = Math.min(minLat, lat);
-        maxLng = Math.max(maxLng, lng);
-        maxLat = Math.max(maxLat, lat);
-      }
-    const h = map.getContainer().clientHeight;
-    map.fitBounds(
-      [[minLng, minLat], [maxLng, maxLat]],
-      {
-        padding: isDesktop ? { top: 80, bottom: 80, left: 460, right: 80 } : { top: 90, bottom: Math.min(h * 0.5, 420), left: 40, right: 40 },
-        maxZoom: 16,
-        duration: 800,
-        pitch: 0,
-        bearing: 0,
-      },
-    );
+    const frame = (panelCollapsed = false) => {
+      let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+      for (const r of routes)
+        for (const [lng, lat] of r.geometry.coordinates) {
+          minLng = Math.min(minLng, lng);
+          minLat = Math.min(minLat, lat);
+          maxLng = Math.max(maxLng, lng);
+          maxLat = Math.max(maxLat, lat);
+        }
+      const h = map.getContainer().clientHeight;
+      map.fitBounds(
+        [[minLng, minLat], [maxLng, maxLat]],
+        {
+          padding: isDesktop
+            ? { top: 80, bottom: 80, left: panelCollapsed ? 80 : 460, right: 80 }
+            : { top: 90, bottom: panelCollapsed ? 190 : Math.min(h * 0.5, 420), left: 40, right: 40 },
+          maxZoom: 16,
+          duration: 800,
+          pitch: 0,
+          bearing: 0,
+        },
+      );
+    };
+    frame();
+    const onPanel = (e: Event) => frame(Boolean((e as CustomEvent<{ collapsed: boolean }>).detail?.collapsed));
+    window.addEventListener(ROUTE_PANEL_EVENT, onPanel);
+    return () => window.removeEventListener(ROUTE_PANEL_EVENT, onPanel);
   }, [map, routes, navigating, isDesktop]);
 
   return null;
