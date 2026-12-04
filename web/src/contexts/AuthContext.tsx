@@ -1,4 +1,5 @@
-import { recordConversion } from '@/lib/activity';
+import { recordConversion, markAdminDevice } from '@/lib/activity';
+import { fetchAdminStatus } from '@/services/adminAuth';
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -72,6 +73,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = session?.user?.id;
   useEffect(() => {
     if (userId) recordConversion('signup', userId);
+  }, [userId]);
+
+  // The admin's own phone isn't counted in the statistics (it would show up in "Sekarang")
+  useEffect(() => {
+    if (!userId) return;
+    void fetchAdminStatus().then((s) => s.admin && markAdminDevice());
   }, [userId]);
 
   const signIn = useCallback(async (email: string, password: string) => {

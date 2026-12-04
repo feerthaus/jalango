@@ -6,6 +6,8 @@ const DAY_KEY = 'jalango:active-day';
 const ATTRIBUTION_KEY = 'jalango:attribution-sent';
 const NO_STATS_KEY = 'jalango:no-stats';
 const SIGNUP_KEY = 'jalango:growth-signup:';
+/** Set once this phone has been signed in as an admin: the admin's own phone is never counted */
+const ADMIN_DEVICE_KEY = 'jalango:admin-device';
 let sending = false;
 
 function read(key: string): string | null {
@@ -37,10 +39,17 @@ const LANDING =
 
 /** "Jangan kira peranti ini": Profil switch; skips the daily count and growth tracking. */
 export function statsOptedOut(): boolean {
-  return read(NO_STATS_KEY) === '1';
+  return read(NO_STATS_KEY) === '1' || read(ADMIN_DEVICE_KEY) === '1';
+}
+
+/** An admin signed in on this phone: stop counting it (daily count and "Sekarang"). */
+export function markAdminDevice(): void {
+  write(ADMIN_DEVICE_KEY, '1');
 }
 export function setStatsOptOut(out: boolean) {
   write(NO_STATS_KEY, out ? '1' : null);
+  // switched back on by hand: count it again (until an admin signs in on it again)
+  if (!out) write(ADMIN_DEVICE_KEY, null);
 }
 
 /** Today in Malaysia (YYYY-MM-DD). */
