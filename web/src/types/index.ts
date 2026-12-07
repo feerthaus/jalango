@@ -36,6 +36,8 @@ export interface Place {
   pinned?: boolean;
   /** JalanGo POI (OpenStreetMap) not yet confirmed by people nearby: shown as "Belum disahkan" */
   unverified?: boolean;
+  /** A business registered with JalanGo (live listing, checked by an admin): its page is /sewa/:listingId */
+  listingId?: string;
   /** Weekly opening periods from the search provider (Mapbox); day 0 = Sunday, time HHMM Malaysia time */
   openHours?: OpenPeriod[];
 }

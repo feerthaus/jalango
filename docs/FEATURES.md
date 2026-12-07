@@ -1040,3 +1040,15 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 - Telefon kira negeri destinasi sendiri (luar talian, `stateAt`) dan hantar `count_nav(event, state)` sahaja: tiada ID peranti, akaun, koordinat atau nama tempat. Peranti admin, bot dan yang pilih keluar statistik tidak dikira.
 - Migrasi `20261225000000_nav_stats.sql`: jadual `nav_daily(day, state, starts, arrivals)`, `count_nav()` (anon), `admin_nav_stats()` (admin sahaja). Tambahan sahaja.
 - Halaman Privasi (BM/EN) dikemas kini.
+
+## Local Discovery Fasa 1a: bisnes dalam carian dan di peta (8 Dis 2026)
+
+Keputusan pemilik: mula dengan **JalanGo Local Discovery** (direktori bisnes percuma), bukan sistem iklan. Tiada tajaan atau bayaran dalam fasa ini.
+- **Carian utama:** listing yang disiarkan (bisnes diluluskan admin) kini dicari bersama JalanGo, Mapbox dan OSM.
+  - Padanan ikut **nama listing atau nama bisnes** (semua perkataan mesti sepadan), atau ikut **jenis** bila carian hanya jenis itu ("homestay", "kereta sewa", "kedai makan dekat sini"). Carian jenis hanya memaparkan bisnes berdekatan: kedai makan ≤15 km, homestay dan kereta sewa ≤50 km.
+  - Maksimum 3 bisnes setiap carian, diletakkan selepas pilihan admin. Perkataan lain (cth. "ktm rawang", "nasi kandar") tidak memaparkan bisnes.
+  - Lencana **"Bisnes disemak"**. Kad tempat ada butang **"Lihat bisnes"** ke `/sewa/:id`.
+  - Kod: `server/src/services/listingSearch.ts` (+ ujian), disambung dalam `smartSearch`. Senarai listing disimpan 60 saat dalam pelayan; jika pangkalan data gagal atau lambat, carian diteruskan tanpanya.
+- **Pin di peta:** pin hijau kecil untuk setiap listing disiarkan, dari zoom 11, dikelompokkan bila rapat (tekan kelompok untuk zoom). Tekan pin → kad tempat (arah + Lihat bisnes). **Disembunyikan semasa navigasi.** Kod: `web/src/components/map/BusinessPins.tsx`, `fetchBusinessPins` dalam `marketService.ts`.
+- Tiada migrasi dan tiada data baharu dikumpul (listing awam sedia ada sahaja).
+- Seterusnya (Fasa 1b): jenis bisnes "Kedai & servis", "Ini bisnes saya" untuk tempat sedia ada, statistik carian/pin untuk peniaga.

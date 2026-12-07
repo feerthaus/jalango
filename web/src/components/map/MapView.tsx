@@ -14,6 +14,7 @@ import { NavigationCamera } from './NavigationCamera';
 import { TrainLayer } from './TrainLayer';
 import { ManeuverArrow } from './ManeuverArrow';
 import { TrafficSignalLayer } from './TrafficSignalLayer';
+import { BusinessPins } from './BusinessPins';
 import { RouteLayer } from './RouteLayer';
 import { ReportMarkers } from '@/components/reports/ReportMarkers';
 import { AccidentMarkers } from '@/components/accidents/AccidentMarkers';
@@ -154,6 +155,7 @@ export function MapView() {
       {map && <ConvoyMarkers />}
       {map && <ConvoyMessagePins />}
       {map && <CameraMarkers />}
+      {map && <BusinessPins />}
       {map && <AlongMarkers />}
       {map && <StopMarker />}
       {map && <UserLocationMarker />}
