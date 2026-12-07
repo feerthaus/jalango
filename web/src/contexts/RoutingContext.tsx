@@ -612,7 +612,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
     if (haversineMeters(fix.coordinates, stop.coordinates) > 120) return;
     viaRef.current = [];
     setStop(null);
-    if (voiceOn) speak(voiceLang === 'ms' ? `Anda telah sampai di ${stop.name}.` : `You have reached ${stop.name}.`, voiceLang);
+    if (voiceOn) speak(voiceLang === 'ms' ? `Sampai di ${stop.name}.` : `Reached ${stop.name}.`, voiceLang);
   }, [fix, stop, status, voiceOn, voiceLang]);
 
   const clearRoute = useCallback(() => {

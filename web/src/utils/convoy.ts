@@ -132,13 +132,13 @@ export function convoyEvents(
 export function eventPhrase(e: ConvoyEvent, lang: 'ms' | 'en'): string {
   const km = e.kind === 'behind' ? Math.round(e.meters / 1000) : 0;
   if (lang === 'en') {
-    if (e.kind === 'behind') return `${e.name} is about ${km} kilometres behind the convoy.`;
-    if (e.kind === 'stopped') return `${e.name} has stopped for 3 minutes.`;
-    return 'Everyone in the convoy has arrived.';
+    if (e.kind === 'behind') return `${e.name} is ${km} kilometres behind.`;
+    if (e.kind === 'stopped') return `${e.name} stopped for 3 minutes.`;
+    return 'Everyone has arrived.';
   }
-  if (e.kind === 'behind') return `${e.name} ketinggalan lebih kurang ${km} kilometer di belakang konvoi.`;
-  if (e.kind === 'stopped') return `${e.name} telah berhenti selama 3 minit.`;
-  return 'Semua ahli konvoi telah tiba.';
+  if (e.kind === 'behind') return `${e.name} ketinggalan ${km} kilometer.`;
+  if (e.kind === 'stopped') return `${e.name} berhenti 3 minit.`;
+  return 'Semua ahli konvoi sudah tiba.';
 }
 
 /** Darken/lighten a #rrggbb colour by a factor (-1..1). */

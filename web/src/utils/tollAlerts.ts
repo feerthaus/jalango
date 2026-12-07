@@ -47,8 +47,12 @@ export function tollTip(t: TollPoint, pay: TollPayment | null, lang: 'ms' | 'en'
   return (lang === 'ms' ? ms : en)[pay];
 }
 
-/** Spoken: "Plaza tol Sungai Besi dalam 1 kilometer. Guna lorong RFID…" */
+/** Spoken, kept short (the full tip is on the banner): "Plaza Tol Sungai Besi, 1 kilometer. Lorong RFID." */
 export function tollPhrase(t: TollPoint, pay: TollPayment | null, distanceText: string, lang: 'ms' | 'en'): string {
-  const title = tollTitle(t, lang);
-  return lang === 'ms' ? `${title} dalam ${distanceText}. ${tollTip(t, pay, lang)}` : `${title} in ${distanceText}. ${tollTip(t, pay, lang)}`;
+  const lane: Record<TollPayment, string> = { rfid: 'RFID', tng: "Touch 'n Go", smarttag: 'SmartTAG', card: lang === 'ms' ? 'kad' : 'card' };
+  // Gantries and unknown payment: the banner says the rest
+  const tip = t.type === 'gantry' || !pay ? '' : lang === 'ms' ? ` Lorong ${lane[pay]}.` : ` ${capital(lane[pay])} lane.`;
+  return `${tollTitle(t, lang)}, ${distanceText}.${tip}`;
 }
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

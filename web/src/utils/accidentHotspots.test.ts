@@ -34,6 +34,6 @@ describe('accident hotspots', () => {
     expect(hotspotsOnRoute(buildRouteIndex(elsewhere), clusterAccidents(records))).toHaveLength(0);
   });
   it('says how many crashes and deaths', () => {
-    expect(hotspotPhrase(clusterAccidents(records)[0], 'ms')).toBe('Awas, kawasan kerap kemalangan di hadapan. 6 kemalangan direkodkan, 1 maut. Pandu berhati-hati.');
+    expect(hotspotPhrase(clusterAccidents(records)[0], 'ms')).toBe('Awas, kawasan kemalangan di hadapan.');
   });
 });

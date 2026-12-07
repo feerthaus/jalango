@@ -27,9 +27,24 @@ describe('voice instructions', () => {
   it('builds full phrases per stage', () => {
     const s = step({ type: 'turn', modifier: 'left', location: at }, 'Jalan Tun Razak', 'Turn left onto Jalan Tun Razak.');
     expect(maneuverPhrase(s, 290, 'ms', 'near')).toBe('Dalam 300 meter, belok kiri ke Jalan Tun Razak');
-    expect(maneuverPhrase(s, 50, 'ms', 'now')).toBe('Belok kiri ke Jalan Tun Razak');
-    expect(maneuverPhrase(s, 900, 'en', 'far')).toBe('In 900 metres, turn left onto Jalan Tun Razak');
-    expect(maneuverPhrase(step({ type: 'arrive', location: at }), 30, 'ms', 'now')).toBe('Anda telah sampai ke destinasi');
+    expect(maneuverPhrase(s, 50, 'ms', 'now')).toBe('Belok kiri');
+    expect(maneuverPhrase(s, 290, 'en', 'near')).toBe('In 300 metres, turn left onto Jalan Tun Razak');
+    expect(maneuverPhrase(s, 900, 'en', 'far')).toBe('In 900 metres, turn left');
+    expect(maneuverPhrase(s, 1900, 'ms', 'far')).toBe('Dalam 2 kilometer, belok kiri');
+    expect(maneuverPhrase(step({ type: 'arrive', location: at }), 30, 'ms', 'now')).toBe('Anda telah sampai');
+    expect(maneuverPhrase(step({ type: 'arrive', location: at }), 290, 'ms', 'near')).toBe('Destinasi dalam 300 meter');
+  });
+
+  it('keeps spoken phrases short: the road once, signposts only when the road has no name', () => {
+    const ramp = { ...step({ type: 'off ramp', modifier: 'slight left', location: at }, 'Lebuhraya Persekutuan', 'Take the ramp onto Lebuhraya Persekutuan towards Klang, Shah Alam.'), destinations: 'E10: Klang, Shah Alam' };
+    expect(maneuverPhrase(ramp, 600, 'ms', 'near')).toBe('Dalam 600 meter, ambil susur keluar di sebelah kiri ke Lebuhraya Persekutuan');
+    expect(maneuverPhrase(ramp, 600, 'en', 'near')).toBe('In 600 metres, take the ramp onto Lebuhraya Persekutuan');
+    expect(maneuverPhrase(ramp, 100, 'en', 'now')).toBe('Take the exit on the left');
+    const unnamed = { ...step({ type: 'off ramp', modifier: 'slight left', location: at }), destinations: 'E10: Klang, Shah Alam' };
+    expect(maneuverPhrase(unnamed, 600, 'ms', 'near')).toBe('Dalam 600 meter, ambil susur keluar di sebelah kiri menghala Klang / Shah Alam');
+    expect(maneuverPhrase(step({ type: 'roundabout', modifier: 'right', exit: 2, location: at }, 'Jalan Duta'), 50, 'ms', 'now')).toBe('Di bulatan, ambil jalan keluar kedua');
+    // the screen keeps everything
+    expect(malayAction(ramp)).toBe('ambil susur keluar di sebelah kiri ke Lebuhraya Persekutuan menghala Klang / Shah Alam');
   });
 
   it('announces earlier at highway speed', () => {
@@ -79,6 +94,7 @@ describe('turns at traffic lights', () => {
     expect(displayInstruction(at('turn', 'right'), 'ms')).toBe('Di lampu isyarat, belok kanan ke Jalan Ampang');
     expect(displayInstruction(at('turn', 'right'), 'en')).toBe('At the traffic lights, turn right onto Jalan Ampang');
     expect(maneuverPhrase(at('turn', 'right'), 300, 'ms', 'near')).toBe('Dalam 300 meter, di lampu isyarat, belok kanan ke Jalan Ampang');
+    expect(maneuverPhrase(at('turn', 'right'), 40, 'ms', 'now')).toBe('Belok kanan');
   });
   it('leaves other maneuvers and unlit junctions alone', () => {
     expect(turnAtSignal(at('roundabout', 'right'))).toBe(false);
