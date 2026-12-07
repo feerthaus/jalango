@@ -2,8 +2,11 @@ import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useEffect, useRef } from 'react';
 import { useTheme } from '@/contexts/ThemeContext';
-import { features } from '@/lib/config';
+import { env, features } from '@/lib/config';
 import { styleFor } from '@/lib/mapStyles';
+
+// Opened straight from a link the main map never loaded, so set the token here too
+if (env.mapboxToken) mapboxgl.accessToken = env.mapboxToken;
 
 export interface PreviewPin {
   lat: number;
