@@ -39,7 +39,18 @@ const LANDING =
 
 /** "Jangan kira peranti ini": Profil switch; skips the daily count and growth tracking. */
 export function statsOptedOut(): boolean {
-  return read(NO_STATS_KEY) === '1' || read(ADMIN_DEVICE_KEY) === '1';
+  return read(NO_STATS_KEY) === '1' || read(ADMIN_DEVICE_KEY) === '1' || isLikelyBot();
+}
+
+/**
+ * Search engines, link previews (WhatsApp, Facebook, Telegram…) and test tools
+ * run the app like a browser but start with empty storage every time, so each
+ * visit would count as a new device. They are never counted.
+ */
+const BOT_UA = /bot\b|bot\/|crawl|spider|slurp|mediapartners|google-inspectiontool|googleother|lighthouse|chrome-lighthouse|pagespeed|headlesschrome|phantomjs|facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegrambot|twitterbot|linkedinbot|slackbot|discordbot|skypeuripreview|bingpreview|embedly|quora link preview|pinterest|vkshare|w3c_validator|python-requests|curl\/|wget\//i;
+export function isLikelyBot(nav: Pick<Navigator, 'userAgent'> & { webdriver?: boolean } | undefined = typeof navigator === 'undefined' ? undefined : navigator): boolean {
+  if (!nav) return true;
+  return nav.webdriver === true || BOT_UA.test(nav.userAgent ?? '');
 }
 
 /** An admin signed in on this phone: stop counting it (daily count and "Sekarang"). */
