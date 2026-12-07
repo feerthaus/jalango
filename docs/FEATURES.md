@@ -1032,3 +1032,11 @@ Keputusan pemilik: tambah tab e-hailing tanpa melebihi 5 tab.
 
 ## Statistik: bot tidak dikira (8 Dis 2026)
 - Enjin carian (Googlebot, Bingbot…), pratonton pautan (WhatsApp, Facebook, Telegram, Twitter, LinkedIn, Slack, Discord…), alat ujian (Lighthouse, PageSpeed, HeadlessChrome) dan pelayar automatik (`navigator.webdriver`) tidak lagi dikira dalam kiraan harian, sumber kedatangan atau kad "Sekarang" (`isLikelyBot` dalam `statsOptedOut`). Sebelum ini setiap lawatan bot kelihatan seperti peranti baru kerana storannya sentiasa kosong. Data lama tidak dapat dibersihkan (agen pelayar tidak disimpan). Pelayar dalam app (Facebook, Instagram) masih dikira. Tiada migrasi.
+
+## Statistik navigasi tanpa nama (7 Dis 2026)
+
+- Admin › Statistik ada kad **Navigasi (14 hari)**: bilangan navigasi *mula* dan *sampai* sehari, serta jumlah perjalanan yang disimpan pengguna log masuk (jumlah sahaja, tiada destinasi).
+- **Destinasi mengikut negeri (30 hari)**: negeri destinasi, hanya dipaparkan bila ada 3 navigasi atau lebih. Tiada destinasi individu ditunjukkan kepada admin.
+- Telefon kira negeri destinasi sendiri (luar talian, `stateAt`) dan hantar `count_nav(event, state)` sahaja: tiada ID peranti, akaun, koordinat atau nama tempat. Peranti admin, bot dan yang pilih keluar statistik tidak dikira.
+- Migrasi `20261225000000_nav_stats.sql`: jadual `nav_daily(day, state, starts, arrivals)`, `count_nav()` (anon), `admin_nav_stats()` (admin sahaja). Tambahan sahaja.
+- Halaman Privasi (BM/EN) dikemas kini.

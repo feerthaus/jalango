@@ -2,7 +2,8 @@ import { Loader2, RefreshCw, Table2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { fetchAdminStats, fetchPresence, type AdminStats, type DailyStat, type Presence } from '@/services/adminStats';
+import { fetchAdminStats, fetchNavStats, fetchPresence, type AdminStats, type DailyStat, type NavStats, type Presence } from '@/services/adminStats';
+import { STATE_NAMES, type StateCode } from '@/utils/malaysiaState';
 
 const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('ms-MY', { ...opts, timeZone: 'UTC' });
@@ -50,6 +51,8 @@ export function StatsPanel() {
       </div>
 
       <DailyChart daily={stats.daily} />
+
+      <NavPanel />
 
       <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
         <h3 className="mb-3 text-sm font-bold">Komuniti</h3>
@@ -242,5 +245,82 @@ function LiveFact({ label, value }: { label: string; value: number | undefined }
       <dd className="text-2xl font-black tabular-nums">{value ?? '–'}</dd>
       <dt className="mt-0.5 text-[11px] leading-tight text-ink-500">{label}</dt>
     </div>
+  );
+}
+
+/** Navigations per day (anonymous counts) and destination states with 3 or more. */
+function NavPanel() {
+  const [nav, setNav] = useState<NavStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetchNavStats()
+      .then((n) => live && setNav(n))
+      .catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const max = useMemo(() => niceMax(Math.max(1, ...(nav?.daily ?? []).map((d) => Math.max(d.starts, d.saved_trips)))), [nav]);
+  return (
+    <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-bold">Navigasi (14 hari)</h3>
+        {nav && <span className="text-[11px] text-ink-500">30 hari: {nav.starts_30d} mula · {nav.arrivals_30d} sampai</span>}
+      </div>
+      {error ? (
+        <p className="text-sm text-ink-500">{error}</p>
+      ) : !nav ? (
+        <Loader2 className="mx-auto size-5 animate-spin text-ink-400" />
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs tabular-nums">
+              <thead className="text-ink-500">
+                <tr>
+                  <th className="py-1 text-left font-medium">Hari</th>
+                  <th className="py-1 text-right font-medium">Mula</th>
+                  <th className="py-1 text-right font-medium">Sampai</th>
+                  <th className="py-1 text-right font-medium">Disimpan*</th>
+                  <th className="w-1/3 py-1" />
+                </tr>
+              </thead>
+              <tbody>
+                {[...nav.daily].reverse().map((d) => (
+                  <tr key={d.day} className="border-t border-ink-100 dark:border-ink-800">
+                    <td className="py-1">{dayLabel(d.day, { weekday: 'short', day: 'numeric', month: 'short' })}</td>
+                    <td className="py-1 text-right font-bold">{d.starts}</td>
+                    <td className="py-1 text-right">{d.arrivals}</td>
+                    <td className="py-1 text-right text-ink-500">{d.saved_trips}</td>
+                    <td className="py-1 pl-2">
+                      <div className="h-2 rounded-full bg-jade-500" style={{ width: `${(Math.max(d.starts, d.saved_trips) / max) * 100}%` }} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <h4 className="mt-4 mb-2 text-xs font-bold text-ink-600 dark:text-ink-300">Destinasi mengikut negeri (30 hari)</h4>
+          {nav.states.length === 0 ? (
+            <p className="text-xs text-ink-500">Belum cukup data. Negeri hanya dipaparkan bila ada 3 navigasi atau lebih.</p>
+          ) : (
+            <ul className="space-y-1 text-xs">
+              {nav.states.map((s) => (
+                <li key={s.state} className="flex justify-between">
+                  <span>{STATE_NAMES[s.state as StateCode] ?? s.state}</span>
+                  <span className="tabular-nums text-ink-500">
+                    {s.starts} mula · {s.arrivals} sampai
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
+            Kiraan tanpa nama: hanya negeri destinasi dihantar, tiada ID peranti, akaun, koordinat atau nama tempat. Kiraan "Mula" dan "Sampai" bermula selepas ciri ini dilancarkan. *Disimpan = perjalanan pengguna log masuk yang disimpan ke akaun mereka
+            (jumlah sahaja).
+          </p>
+        </>
+      )}
+    </section>
   );
 }
