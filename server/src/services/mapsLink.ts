@@ -1,5 +1,5 @@
 import type { Coordinates, Place } from '../types.js';
-import { nameHasAllTokens, searchPlaces } from './mapbox.js';
+import { geocodeStreets, nameHasAllTokens, searchOsm, searchPlaces } from './mapbox.js';
 
 /**
  * A Google Maps link the user pasted (shared from the Google Maps app, e.g.
@@ -118,7 +118,45 @@ export async function placeFromMapsLink(text: string, near?: Coordinates): Promi
     if (!inMalaysia(parsed.coordinates)) return null;
     return pinPlace(parsed.coordinates, parsed.name);
   }
-  return lookUpByName(parsed.name!, parsed.query, near);
+  return (await lookUpByName(parsed.name!, parsed.query, near)) ?? (parsed.query ? lookUpByAddress(parsed.name!, parsed.query, near) : null);
+}
+
+/** "The Brew House | Kuchai Lama • KL" → "The Brew House": branch and city tags Google adds to a name. */
+export function coreName(name: string): string {
+  const core = name.split(/\s+[|•·]\s+|\s+[-–—]\s+/)[0]?.trim() ?? '';
+  return core.length >= 3 ? core : name;
+}
+
+const STREET_PART = /^(jalan|jln|lorong|lrg|persiaran|lebuh(raya)?|lebuh)\b/i;
+const km = (a: Coordinates, b: Coordinates) => Math.hypot((a.lat - b.lat) * 111, (a.lng - b.lng) * 111 * Math.cos((a.lat * Math.PI) / 180));
+
+/**
+ * The name isn't on our map (a small shop or restaurant): find the street of
+ * the address the link gives ("7 & 9, Jalan Kuchai Maju 11, …, 58200 Kuala
+ * Lumpur") on Mapbox / OpenStreetMap. The place itself near that street wins;
+ * otherwise the pin goes on that street (never a different street).
+ */
+async function lookUpByAddress(name: string, query: string, near?: Coordinates): Promise<Place | null> {
+  const parts = query.split(',').map((p) => p.trim()).filter(Boolean);
+  const street = parts.find((p) => STREET_PART.test(p));
+  if (!street) return null;
+  const address = parts.slice(parts.indexOf(street)).join(', ');
+  const [mb, osm] = await Promise.all([geocodeStreets(address, near, 5).catch(() => [] as Place[]), searchOsm(address, near, 5)]);
+  const hit = [...mb, ...osm].find((p) => (p.kind === 'street' || p.kind === 'address') && nameHasAllTokens(p.name, street));
+  if (!hit) return null;
+  const core = coreName(name);
+  // the place itself, searched around its street
+  const nearby = (await searchPlaces(core, hit.coordinates, 5).catch(() => [] as Place[])).find((p) => nameHasAllTokens(p.name, core) && km(p.coordinates, hit.coordinates) <= 1.5);
+  if (nearby) return nearby;
+  const c = hit.coordinates;
+  return {
+    id: `link:${c.lat.toFixed(6)},${c.lng.toFixed(6)}`,
+    name: core.slice(0, 120),
+    address: address.slice(0, 200),
+    coordinates: { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 },
+    kind: 'address',
+    source: 'link',
+  };
 }
 
 /**
@@ -127,8 +165,10 @@ export async function placeFromMapsLink(text: string, near?: Coordinates): Promi
  * of the link's name. Nothing is better than sending the driver to a lookalike.
  */
 async function lookUpByName(name: string, query: string | undefined, near?: Coordinates): Promise<Place | null> {
-  for (const q of query ? [name, query] : [name]) {
-    const match = (await searchPlaces(q, near, 5)).find((p) => nameHasAllTokens(p.name, name));
+  const core = coreName(name);
+  const tries = [...new Set([name, core, ...(query ? [query] : [])])];
+  for (const q of tries) {
+    const match = (await searchPlaces(q, near, 5)).find((p) => nameHasAllTokens(p.name, name) || nameHasAllTokens(p.name, core));
     if (match) return match;
   }
   return null;

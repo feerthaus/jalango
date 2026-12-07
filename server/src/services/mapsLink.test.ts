@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Place } from '../types.js';
 
-const mapbox = vi.hoisted(() => ({ search: vi.fn() }));
-vi.mock('./mapbox.js', async (orig) => ({ ...(await orig<typeof import('./mapbox.js')>()), searchPlaces: mapbox.search }));
+const mapbox = vi.hoisted(() => ({ search: vi.fn(), streets: vi.fn(async () => [] as unknown[]), osm: vi.fn(async () => [] as unknown[]) }));
+vi.mock('./mapbox.js', async (orig) => ({ ...(await orig<typeof import('./mapbox.js')>()), searchPlaces: mapbox.search, geocodeStreets: mapbox.streets, searchOsm: mapbox.osm }));
 
-import { isMapsLink, parseGoogleMapsUrl, parseLatLng, placeFromMapsLink, placeName } from './mapsLink.js';
+import { coreName, isMapsLink, parseGoogleMapsUrl, parseLatLng, placeFromMapsLink, placeName } from './mapsLink.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   mapbox.search.mockReset();
+  mapbox.streets.mockReset().mockResolvedValue([]);
+  mapbox.osm.mockReset().mockResolvedValue([]);
 });
 
 const place = (name: string, lat: number, lng: number, source: Place['source'] = 'mapbox'): Place => ({ id: name, name, address: '', coordinates: { lat, lng }, kind: 'poi', source });
@@ -85,5 +87,38 @@ describe('Google Maps links', () => {
     mapbox.search.mockResolvedValueOnce([place('Kacha Mata Optometry', 2.92, 101.68)]).mockResolvedValueOnce([place('Celik Mata Optometry HQ', 2.8692, 101.66)]);
     expect(await placeFromMapsLink('https://maps.app.goo.gl/Xh97')).toMatchObject({ name: 'Celik Mata Optometry HQ' });
     expect(mapbox.search).toHaveBeenLastCalledWith(expect.stringContaining('43800 Dengkil'), undefined, 5);
+  });
+
+  // A real iPhone share link (5 Dec 2026): branch tags in the name, no coordinates, a shop Mapbox doesn't have
+  const BREW = 'https://maps.google.com?q=The+Brew+House+%7C+Kuchai+Lama+%E2%80%A2+KL,+7+%26+9,+Jalan+Kuchai+Maju+11,+Kuchai+Entrepreneurs+Park,+58200+Kuala+Lumpur,+Federal+Territory+of+Kuala+Lumpur&ftid=0x31cc4ba2d83df9dd:0xb513d4d20836fe78&entry=gps&g_st=ic';
+  const street = (name: string, lat: number, lng: number): Place => ({ id: `s-${name}`, name, address: '58200 Kuala Lumpur', coordinates: { lat, lng }, kind: 'street', source: 'mapbox' });
+
+  it('drops the branch tags Google adds to a name', () => {
+    expect(coreName('The Brew House | Kuchai Lama • KL')).toBe('The Brew House');
+    expect(coreName('Nasi Lemak Antarabangsa - Kampung Baru')).toBe('Nasi Lemak Antarabangsa');
+    expect(coreName('KLCC')).toBe('KLCC');
+  });
+
+  it('finds the place by its plain name', async () => {
+    shortTo(BREW);
+    mapbox.search.mockImplementation(async (q: string) => (q === 'The Brew House' ? [place('The Brew House', 3.0905, 101.6872)] : []));
+    expect(await placeFromMapsLink('https://maps.app.goo.gl/SiBtj8erjUfLcxCd7?g_st=ic')).toMatchObject({ name: 'The Brew House', coordinates: { lat: 3.0905 } });
+  });
+
+  it('not on our map: pins the street of its address, never another street', async () => {
+    shortTo(BREW);
+    mapbox.search.mockResolvedValue([place('Brewster Cafe', 3.2, 101.6)]);
+    mapbox.streets.mockResolvedValue([street('Jalan Kuchai Maju 1', 3.09, 101.69), street('Jalan Kuchai Maju 11', 3.0903, 101.6871)]);
+    const r = await placeFromMapsLink('https://maps.app.goo.gl/SiBtj8erjUfLcxCd7?g_st=ic');
+    expect(r).toMatchObject({ name: 'The Brew House', kind: 'address', source: 'link', coordinates: { lat: 3.0903, lng: 101.6871 } });
+    expect(r?.address).toMatch(/^Jalan Kuchai Maju 11, Kuchai Entrepreneurs Park, 58200 Kuala Lumpur/);
+    expect(mapbox.streets).toHaveBeenCalledWith(expect.stringMatching(/^Jalan Kuchai Maju 11, /), undefined, 5);
+  });
+
+  it('no matching street either: nothing rather than a guess', async () => {
+    shortTo(BREW);
+    mapbox.search.mockResolvedValue([]);
+    mapbox.streets.mockResolvedValue([street('Jalan Kuchai Lama', 3.09, 101.69)]);
+    expect(await placeFromMapsLink('https://maps.app.goo.gl/SiBtj8erjUfLcxCd7')).toBeNull();
   });
 });

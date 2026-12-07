@@ -10,13 +10,16 @@ import { Link, useParams } from 'react-router';
 import { LogoMark } from '@/components/brand/LogoMark';
 import { CAR_SVG } from '@/components/map/UserLocationMarker';
 import { useTheme } from '@/contexts/ThemeContext';
-import { features } from '@/lib/config';
+import { env, features } from '@/lib/config';
 import { styleFor } from '@/lib/mapStyles';
 import { getPublicShare, type PublicLiveShare } from '@/services/liveShareService';
 import { formatRelativeTime } from '@/utils/format';
 import { lerp, lerpAngle } from '@/utils/motion';
 import { toKmh } from '@/utils/geo';
 import { useT } from '@/lib/i18n';
+
+// Opened straight from a link the main map never loaded, so set the token here too
+if (env.mapboxToken) mapboxgl.accessToken = env.mapboxToken;
 
 const POLL_MS = 5_000;
 
