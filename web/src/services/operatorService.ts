@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { preparePhoto } from './accidentService';
 import { toReportError } from './reportsService';
 
-export type OperatorKind = 'homestay' | 'car_rental' | 'food';
+export type OperatorKind = 'homestay' | 'car_rental' | 'food' | 'shop';
 export type OperatorStatus = 'pending' | 'needs_info' | 'approved' | 'rejected' | 'suspended';
 export type DocKind = 'ic' | 'ownership' | 'ssm' | 'apad_licence' | 'insurance' | 'other' | 'premises' | 'pbt_licence' | 'food_handler' | 'halal_jakim';
 
@@ -51,11 +51,14 @@ const COLS = 'id,user_id,kind,business_name,state,town,phone,description,ssm_no,
 export function requiredDocs(o: Pick<Operator, 'kind' | 'apad_licence_no' | 'insurance_expires_on'>): DocKind[] {
   if (o.kind === 'homestay') return ['ic', 'ownership'];
   if (o.kind === 'food') return ['ic', 'premises'];
+  // Kedai & servis: a lighter check, just the premises (owner's decision, Local Discovery 1b)
+  if (o.kind === 'shop') return ['premises'];
   return ['ssm', ...(o.apad_licence_no ? (['apad_licence'] as DocKind[]) : []), ...(o.insurance_expires_on ? (['insurance'] as DocKind[]) : [])];
 }
 
 /** Documents an operator may add (not required). A JAKIM certificate unlocks the "Halal JAKIM" badge once checked. */
 export function optionalDocs(o: Pick<Operator, 'kind'>): DocKind[] {
+  if (o.kind === 'shop') return ['ssm', 'pbt_licence'];
   return o.kind === 'food' ? ['ssm', 'pbt_licence', 'food_handler', 'halal_jakim'] : [];
 }
 

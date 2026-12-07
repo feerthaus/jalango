@@ -10,7 +10,8 @@ import { useRouting } from '@/contexts/RoutingContext';
 import { useConvoy } from '@/contexts/ConvoyContext';
 import { useItinerary } from '@/contexts/ItineraryContext';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { kindForCategory, saveClaim, shopTypeForCategory } from '@/lib/businessClaim';
 import { placeUrl } from '@/utils/placeLink';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { Button } from '@/components/ui/Button';
@@ -32,6 +33,7 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
   const { fix } = useLocation();
   const { isFavourite, toggleFavourite } = useSavedPlaces();
   const { planRoute } = useRouting();
+  const navigate = useNavigate();
   const [sharing, setSharing] = useState(false);
   const [recordingAccident, setRecordingAccident] = useState(false);
   const [recommending, setRecommending] = useState(false);
@@ -140,6 +142,18 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
         </Link>
       )}
       {poiIdOf(place.id) && <PoiCheck poiId={poiIdOf(place.id)!} unverified={place.unverified} at={place.coordinates} />}
+      {poiIdOf(place.id) && (
+        <button
+          type="button"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-jade-700 hover:bg-jade-500/10 dark:text-jade-300"
+          onClick={() => {
+            saveClaim({ poiId: poiIdOf(place.id)!, name: place.name, address: place.address, at: place.coordinates, kind: kindForCategory(place.category), shopType: shopTypeForCategory(place.category) });
+            navigate('/business?b=new');
+          }}
+        >
+          <Store className="size-4" /> {t('Ini bisnes saya: daftar percuma', 'This is my business: list it free')}
+        </button>
+      )}
       <Button variant="secondary" className="mt-2 w-full" onClick={() => !inItinerary && itinerary.add(place)} disabled={inItinerary} aria-pressed={inItinerary}>
         {inItinerary ? <Check className="size-4" /> : <ListPlus className="size-4" />} {inItinerary ? t('Dalam itinerari', 'In itinerary') : t('+ Itinerari', '+ Itinerary')}
       </Button>

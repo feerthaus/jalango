@@ -1052,3 +1052,19 @@ Keputusan pemilik: mula dengan **JalanGo Local Discovery** (direktori bisnes per
 - **Pin di peta:** pin hijau kecil untuk setiap listing disiarkan, dari zoom 11, dikelompokkan bila rapat (tekan kelompok untuk zoom). Tekan pin → kad tempat (arah + Lihat bisnes). **Disembunyikan semasa navigasi.** Kod: `web/src/components/map/BusinessPins.tsx`, `fetchBusinessPins` dalam `marketService.ts`.
 - Tiada migrasi dan tiada data baharu dikumpul (listing awam sedia ada sahaja).
 - Seterusnya (Fasa 1b): jenis bisnes "Kedai & servis", "Ini bisnes saya" untuk tempat sedia ada, statistik carian/pin untuk peniaga.
+
+## Local Discovery Fasa 1b: Kedai & servis, "Ini bisnes saya", statistik jangkauan (8 Dis 2026)
+
+- **Jenis bisnes baharu "Kedai & servis"** (`kind = 'shop'`): bengkel, kedai runcit, dobi, kedai gunting, salun, kedai telefon, farmasi/kesihatan, servis (tukang, elektrik, paip) dan lain-lain.
+  - **Semakan lebih ringan:** hanya **gambar premis** wajib; SSM dan lesen majlis pilihan (lencana "Premis disemak", + SSM jika ada).
+  - **Listing:** jenis kedai, waktu buka/tutup, hari cuti, senarai servis/barang dengan harga (hingga 25), harga "Dari RM…", lokasi, hingga 8 gambar. Tiada kalendar.
+  - Dipaparkan di `/sewa` (tapisan **Kedai & servis**), halaman listing, pin peta dan carian.
+  - **Carian:** nama kedai, atau jenis kedai bila carian hanya jenis itu ("bengkel", "dobi dekat sini", "kedai runcit", "barber", "farmasi"), dalam 15 km. Kategori dipaparkan ikut jenis (cth. "Dobi").
+- **"Ini bisnes saya"** pada kad tempat peta JalanGo (POI):
+  - Tempat disimpan dalam telefon (`jalango:business-claim`), borang bisnes diisi dengan nama dan jenis (restoran → kedai makan, hotel → homestay, lain → kedai & servis; bengkel/runcit/klinik → jenis kedai).
+  - Selepas bisnes diluluskan, listing baharu bermula dengan nama dan lokasi tempat itu, dan disimpan dengan `listings.poi_id`.
+  - **Admin → Listing:** kad "Menuntut tempat di peta" (nama, alamat, jarak dari lokasi listing, amaran jika >300 m atau ada tuntutan lain) melalui `admin_listing_claim()`. Data POI (OpenStreetMap) tidak diubah.
+- **Statistik jangkauan untuk peniaga** (Bisnes saya, 30 hari): **muncul dalam carian** dan **pin ditekan**, selain paparan, WhatsApp dan panggilan. Sekali sehari bagi setiap peranti (ID rawak), tanpa teks carian, akaun atau lokasi.
+- **Migrasi `20261226000000_local_discovery.sql`:** kekangan `kind` (operators, listings) diluaskan dengan `'shop'` (drop + add seperti migrasi kedai makan; tiada data diubah), trigger `check_shop_listing`, lajur `listings.poi_id`, jadual `listing_reach`, fungsi `log_listing_reach`, `my_listing_reach`, `admin_listing_claim`.
+- Halaman Privasi dan Terma (BM/EN) dikemas kini.
+- **Pembaikan kecil:** `server/src/services/listingSearch.ts` diformat semula ke gaya repo (petikan tunggal).

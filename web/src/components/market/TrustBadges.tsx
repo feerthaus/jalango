@@ -13,7 +13,9 @@ export function TrustBadges({ operator, listingInsured, compact = false }: { ope
           { ok: operator.apad_licensed, label: t('Lesen APAD', 'APAD licence') },
           { ok: operator.insured || Boolean(listingInsured), label: t('Insurans', 'Insurance') },
         ]
-      : operator.kind === 'food'
+      : operator.kind === 'shop'
+        ? [{ ok: true, label: t('Premis disemak', 'Premises checked') }, ...(operator.ssm_verified ? [{ ok: true, label: 'SSM' }] : [])]
+        : operator.kind === 'food'
         ? [{ ok: true, label: t('IC & premis disemak', 'IC & premises checked') }, ...(operator.halal_verified ? [{ ok: true, label: 'Halal JAKIM' }] : [])]
         : [{ ok: true, label: t('IC & pemilikan disemak', 'IC & ownership checked') }];
   return (

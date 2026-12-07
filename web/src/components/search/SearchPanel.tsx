@@ -1,5 +1,5 @@
 import { AlertTriangle, Clock, ExternalLink, Flag, Link2, SearchX, Star, Trash2, X, Sparkles } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { PlaceRow } from '@/components/places/PlaceRow';
 import { AiAutoFind } from './AiAutoFind';
 import { DemoBadge } from '@/components/ui/DemoBadge';
@@ -10,6 +10,7 @@ import type { Place } from '@/types';
 import { useT } from '@/lib/i18n';
 import { LINK_UNREADABLE, looksLikeLinkOrCoords } from '@/services/geocodingService';
 import { looksLikeQuestion } from '@/utils/questionLike';
+import { logListingReach } from '@/services/marketService';
 
 const QUICK_CITIES = ['demo:kl', 'demo:johor-bahru', 'demo:george-town', 'demo:ipoh', 'demo:melaka', 'demo:kota-kinabalu', 'demo:kuching']
   .map((id) => DEMO_PLACES.find((p) => p.id === id))
@@ -144,6 +145,11 @@ export function SearchPanel({ query, search, activeIndex, onSelect, onReport, on
 
 function Results({ search, activeIndex, onSelect, onReport, onAsk, onFind, pending }: { search: PlaceSearchState; activeIndex: number; onSelect: (p: Place) => void; onReport: (q: string) => void; onAsk?: (text: string) => void; onFind?: (text: string) => void; pending: boolean }) {
   const [t] = useT();
+  // Local Discovery: registered businesses shown in these results count towards their owner's reach (IDs only, never the search text)
+  const listingKey = search.loading ? '' : search.results.flatMap((p) => (p.listingId ? [p.listingId] : [])).join(',');
+  useEffect(() => {
+    if (listingKey) logListingReach(listingKey.split(','), 'search');
+  }, [listingKey]);
   if (search.error) {
     return (
       <div className="flex items-start gap-3 p-3 text-sm">

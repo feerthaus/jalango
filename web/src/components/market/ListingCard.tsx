@@ -1,7 +1,7 @@
-import { Car, Home, MapPin, Utensils } from 'lucide-react';
+import { Car, Home, MapPin, Store, Utensils } from 'lucide-react';
 import { isOpenNow } from '@/utils/openingHours';
 import { Link } from 'react-router';
-import { FOOD_TYPES, rm } from '@/lib/listingLabels';
+import { FOOD_TYPES, rm, SHOP_TYPES } from '@/lib/listingLabels';
 import type { PublicListing } from '@/services/marketService';
 import { formatDistance } from '@/utils/geo';
 import { isListingInsured, TrustBadges } from './TrustBadges';
@@ -11,11 +11,14 @@ export function ListingCard({ l, distance }: { l: PublicListing; distance?: numb
   const [t] = useT();
   const car = l.kind === 'car_rental';
   const food = l.kind === 'food';
+  const shop = l.kind === 'shop';
   const d = l.details;
-  const open = food ? isOpenNow(d) : null;
+  const open = food || shop ? isOpenNow(d) : null;
   const facts = car
     ? [d.transmission === 'manual' ? 'Manual' : 'Auto', d.seats ? t(`${d.seats} tempat duduk`, `${d.seats} seats`) : null].filter(Boolean)
-    : food
+    : shop
+      ? [(() => { const st = SHOP_TYPES.find((x) => x.id === d.shop_type); return st ? t(st.label) : null; })(), open === true ? t('Buka sekarang', 'Open now') : open === false ? t('Tutup', 'Closed') : null].filter(Boolean)
+      : food
       ? [(() => { const ft = FOOD_TYPES.find((x) => x.id === d.food_type); return ft ? t(ft.label) : null; })(), open === true ? t('Buka sekarang', 'Open now') : open === false ? t('Tutup', 'Closed') : null].filter(Boolean)
       : [d.bedrooms ? t(`${d.bedrooms} bilik`, `${d.bedrooms} bedrooms`) : null, d.max_guests ? t(`${d.max_guests} tetamu`, `${d.max_guests} guests`) : null].filter(Boolean);
   return (
@@ -24,10 +27,10 @@ export function ListingCard({ l, distance }: { l: PublicListing; distance?: numb
         {l.photoUrls[0] ? (
           <img src={l.photoUrls[0]} alt="" loading="lazy" className="size-full object-cover" />
         ) : (
-          <span className="grid size-full place-items-center text-ink-400">{car ? <Car className="size-10" /> : food ? <Utensils className="size-10" /> : <Home className="size-10" />}</span>
+          <span className="grid size-full place-items-center text-ink-400">{car ? <Car className="size-10" /> : shop ? <Store className="size-10" /> : food ? <Utensils className="size-10" /> : <Home className="size-10" />}</span>
         )}
         <span className="absolute bottom-2 left-2 rounded-full bg-ink-950/75 px-2.5 py-1 text-sm font-black text-white">
-          {food ? <>± {rm(l.price)}<span className="text-xs font-semibold"> {t('seorang', 'per person')}</span></> : <>{rm(l.price)}<span className="text-xs font-semibold">/{car ? t('hari', 'day') : t('malam', 'night')}</span></>}
+          {shop ? <>{t('Dari', 'From')} {rm(l.price)}</> : food ? <>± {rm(l.price)}<span className="text-xs font-semibold"> {t('seorang', 'per person')}</span></> : <>{rm(l.price)}<span className="text-xs font-semibold">/{car ? t('hari', 'day') : t('malam', 'night')}</span></>}
         </span>
       </div>
       <div className="space-y-1.5 p-3">

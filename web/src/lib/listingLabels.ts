@@ -1,5 +1,5 @@
 import type { Msg } from '@/lib/i18n';
-import type { FoodType, HalalClaim, ListingStatus, PhotoStatus } from '@/services/listingService';
+import type { FoodType, HalalClaim, ListingStatus, PhotoStatus, ShopType } from '@/services/listingService';
 
 /* All labels are Msg ({ ms, en, … }): render them with t(label). */
 
@@ -60,6 +60,18 @@ export const FOOD_SERVICES: { id: 'dine_in' | 'takeaway' | 'delivery'; label: Ms
   { id: 'dine_in', label: { ms: 'Makan di kedai', en: 'Dine in' } },
   { id: 'takeaway', label: { ms: 'Tapau', en: 'Takeaway' } },
   { id: 'delivery', label: { ms: 'Hantar (delivery)', en: 'Delivery' } },
+];
+
+export const SHOP_TYPES: { id: ShopType; label: Msg }[] = [
+  { id: 'bengkel', label: { ms: 'Bengkel / servis kereta & motor', en: 'Car & motorcycle workshop' } },
+  { id: 'runcit', label: { ms: 'Kedai runcit / mini market', en: 'Grocery / minimart' } },
+  { id: 'dobi', label: { ms: 'Dobi', en: 'Laundry' } },
+  { id: 'gunting', label: { ms: 'Kedai gunting rambut', en: 'Barber' } },
+  { id: 'kecantikan', label: { ms: 'Salun / kecantikan', en: 'Salon / beauty' } },
+  { id: 'telefon', label: { ms: 'Kedai telefon & aksesori', en: 'Phone shop' } },
+  { id: 'kesihatan', label: { ms: 'Farmasi / kesihatan', en: 'Pharmacy / health' } },
+  { id: 'servis', label: { ms: 'Servis (tukang, elektrik, paip…)', en: 'Services (repairs, electrical, plumbing…)' } },
+  { id: 'lain', label: { ms: 'Lain-lain', en: 'Other' } },
 ];
 
 /** What a food business may say about halal. Never the word "halal" without a checked JAKIM certificate. */
