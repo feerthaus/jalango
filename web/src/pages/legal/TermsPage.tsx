@@ -62,12 +62,13 @@ const ms: LegalSection[] = [
     ),
   },
   {
-    title: 'Operator bisnes (homestay & kereta sewa)',
+    title: 'Operator bisnes (homestay, kereta sewa, kedai makan, kedai & servis)',
     body: (
       <>
         <p>Jika anda mendaftar sebagai operator di JalanGo:</p>
         <Ul>
           <li>maklumat dan dokumen yang anda berikan mestilah benar dan milik anda atau syarikat anda;</li>
+          <li>anda hanya boleh menuntut tempat di peta ("Ini bisnes saya") jika ia memang bisnes anda. Tuntutan palsu boleh menyebabkan pendaftaran digantung;</li>
           <li>lesen APAD dan maklumat insurans kenderaan tidak diwajibkan di JalanGo buat masa ini. Operator kereta sewa tanpa lesen atau insurans yang meliputi sewaan bertanggungjawab sepenuhnya untuk mematuhi undang-undang dan semua tuntutan berkaitan sewaan (termasuk kemalangan dan tuntutan pihak ketiga), dan pelanggan akan dimaklumkan. Maklumkan JalanGo jika lesen atau insurans tamat atau ditarik balik;</li>
           <li>anda bertanggungjawab sepenuhnya atas perkhidmatan anda: harga, deposit, keadaan rumah atau kenderaan, keselamatan, insurans, dan semua urusan serta pertikaian dengan pelanggan;</li>
           <li>JalanGo hanya menyenaraikan dan menghubungkan. JalanGo bukan pihak dalam kontrak sewaan, dan tidak menerima bayaran bagi pihak anda melainkan dinyatakan kemudian;</li>
@@ -176,12 +177,13 @@ const en: LegalSection[] = [
     body: <p>You are responsible for keeping your account and password secure. One person, one account. Don’t impersonate others or use the service through automation (bots, scraping).</p>,
   },
   {
-    title: 'Business operators (homestay & car rental)',
+    title: 'Business operators (homestay, car rental, food, shops & services)',
     body: (
       <>
         <p>If you register as an operator on JalanGo:</p>
         <Ul>
           <li>the details and documents you give must be true and belong to you or your company;</li>
+          <li>you may only claim a place on the map ("This is my business") if it really is your business. A false claim can get your registration suspended;</li>
           <li>an APAD licence and vehicle insurance details are not required on JalanGo for now. Car rental operators without a licence or insurance that covers rental are fully responsible for complying with the law and for all rental-related claims (including accidents and third-party claims), and customers will be told. Tell JalanGo if a licence or insurance expires or is withdrawn;</li>
           <li>you are fully responsible for your service: prices, deposits, the condition of the home or vehicle, safety, insurance, and all dealings and disputes with customers;</li>
           <li>JalanGo only lists and connects. JalanGo is not a party to the rental contract and does not take payment on your behalf unless stated later;</li>

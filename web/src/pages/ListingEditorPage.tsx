@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { PagePanel } from '@/components/ui/PagePanel';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/cn';
-import { AMENITIES, DAYS, FOOD_SERVICES, FOOD_TYPES, FUELS, HOMESTAY_TYPES, LISTING_STATUS, PHOTO_STATUS } from '@/lib/listingLabels';
+import { AMENITIES, DAYS, FOOD_SERVICES, FOOD_TYPES, FUELS, HOMESTAY_TYPES, LISTING_STATUS, PHOTO_STATUS, SHOP_TYPES } from '@/lib/listingLabels';
+import { clearClaim, readClaim } from '@/lib/businessClaim';
 import {
   deleteListing,
   deleteListingPhoto,
@@ -29,6 +30,8 @@ import {
   type Listing,
   type ListingInput,
   type ListingPhoto,
+  type ShopDetails,
+  type ShopType,
 } from '@/services/listingService';
 import { fetchMyOperators, type Operator } from '@/services/operatorService';
 import type { Coordinates } from '@/types';
@@ -93,7 +96,7 @@ export function ListingEditorPage() {
   if (id !== 'new' && !listing) return <PagePanel title="Listing">{back}<p className="text-sm text-ink-500">{error ?? 'Listing tidak dijumpai.'}</p></PagePanel>;
 
   return (
-    <PagePanel title={listing ? listing.title : operator.kind === 'car_rental' ? t('Tambah kereta', 'Add car') : operator.kind === 'food' ? t('Tambah kedai makan', 'Add food business') : t('Tambah unit homestay', 'Add homestay unit')}>
+    <PagePanel title={listing ? listing.title : operator.kind === 'car_rental' ? t('Tambah kereta', 'Add car') : operator.kind === 'food' ? t('Tambah kedai makan', 'Add food business') : operator.kind === 'shop' ? t('Tambah kedai / servis', 'Add shop / service') : t('Tambah unit homestay', 'Add homestay unit')}>
       {back}
       <Editor key={listing?.id ?? 'new'} userId={user.id} operator={operator} listing={listing} onSaved={(l) => { setListing(l); if (id === 'new') navigate(`/business/listings/${l.id}`, { replace: true }); }} onDeleted={() => navigate(`/business?b=${operator.id}`)} />
     </PagePanel>
@@ -104,8 +107,16 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
   const [t] = useT();
   const car = operator.kind === 'car_rental';
   const food = operator.kind === 'food';
+  const shop = operator.kind === 'shop';
+  // opening hours instead of a price per night/day and a calendar
+  const hours = food || shop;
+  // "Ini bisnes saya" from the map: a new listing of the same kind starts from that place
+  const [claim] = useState(() => {
+    const c = listing ? null : readClaim();
+    return c && c.kind === operator.kind ? c : null;
+  });
   const [f, setF] = useState<Form>(() => ({
-    title: listing?.title ?? '',
+    title: listing?.title ?? claim?.name.slice(0, 80) ?? '',
     description: listing?.description ?? '',
     price: listing ? String(listing.price) : '',
     weekend: listing?.weekend_price ? String(listing.weekend_price) : '',
@@ -120,25 +131,28 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
         ? { transmission: 'auto', seats: 5, fuel: 'petrol' }
         : food
           ? { food_type: 'warung', opens: '07:00', closes: '14:00', closed_days: [], halal: null, services: ['dine_in', 'takeaway'], menu: [] }
-          : { type: 'house', amenities: [] }),
+          : shop
+            ? { shop_type: claim?.shopType ?? 'lain', opens: '09:00', closes: '18:00', closed_days: [], services_list: [] }
+            : { type: 'house', amenities: [] }),
     insurance_expires_on: listing?.insurance_expires_on ?? null,
-    at: listing ? { lat: listing.latitude, lng: listing.longitude } : null,
+    at: listing ? { lat: listing.latitude, lng: listing.longitude } : (claim?.at ?? null),
   }));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const d = f.details as CarDetails & HomestayDetails & FoodDetails;
+  const d = f.details as CarDetails & HomestayDetails & FoodDetails & ShopDetails;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setF((x) => ({ ...x, [k]: v }));
     setSaved(false);
   };
-  const setD = (patch: Partial<CarDetails & HomestayDetails & FoodDetails>) => set('details', { ...f.details, ...patch });
+  const setD = (patch: Partial<CarDetails & HomestayDetails & FoodDetails & ShopDetails>) => set('details', { ...f.details, ...patch });
 
   const save = async (status: 'draft' | 'pending' | 'live' | 'paused') => {
     setError(null);
     if (f.title.trim().length < 3) return setError(t('Tajuk sekurang-kurangnya 3 aksara.', 'The title needs at least 3 characters.'));
     const price = Number(f.price);
-    if (!(price >= 1)) return setError(car ? t('Masukkan harga sehari.', 'Enter the price per day.') : food ? t('Masukkan anggaran harga makan seorang.', 'Enter the approximate price per person.') : t('Masukkan harga semalam.', 'Enter the price per night.'));
+    if (!(price >= 1)) return setError(car ? t('Masukkan harga sehari.', 'Enter the price per day.') : food ? t('Masukkan anggaran harga makan seorang.', 'Enter the approximate price per person.') : shop ? t('Masukkan harga bermula (RM).', 'Enter the starting price (RM).') : t('Masukkan harga semalam.', 'Enter the price per night.'));
+    if (shop && (d.services_list ?? []).some((m) => !m.name.trim())) return setError(t('Isi nama setiap servis atau barang, atau buang baris kosong.', 'Fill in a name for every service or product, or remove empty rows.'));
     if (food && (d.menu ?? []).some((m) => !m.name.trim())) return setError(t('Isi nama setiap hidangan dalam menu, atau buang baris kosong.', 'Fill in a name for every dish in the menu, or remove empty rows.'));
     if (!f.at) return setError(t('Tetapkan lokasi di peta.', 'Set the location on the map.'));
     setBusy(status);
@@ -147,16 +161,18 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
         title: f.title,
         description: f.description?.trim() || null,
         price,
-        weekend_price: !food && f.weekend ? Number(f.weekend) : null,
-        deposit: !food && f.depositText ? Number(f.depositText) : null,
+        weekend_price: !hours && f.weekend ? Number(f.weekend) : null,
+        deposit: !hours && f.depositText ? Number(f.depositText) : null,
         latitude: f.at.lat,
         longitude: f.at.lng,
         area_label: f.area_label.trim() || operator.town,
         service_radius_km: car ? Number(f.service_radius_km) || 30 : null,
         details: f.details,
         insurance_expires_on: car ? f.insurance_expires_on || null : null,
+        ...(claim && !listing ? { poi_id: claim.poiId } : {}),
       };
       onSaved(await saveListing(operator.id, userId, body, status, listing?.id));
+      if (claim && !listing) clearClaim();
       setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Tidak dapat simpan.');
@@ -176,6 +192,11 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
         </div>
       )}
 
+      {claim && (
+        <p className="rounded-2xl bg-sky-500/10 p-3 text-sm ring-1 ring-sky-500/30">
+          {t('Dari peta: nama dan lokasi', 'From the map: name and location of')} <strong>{claim.name}</strong> {t('sudah diisi. Admin akan menyemak bahawa ini bisnes anda.', 'are filled in. An admin will check that this is your business.')}
+        </p>
+      )}
       <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
         <p className="font-bold">{t('Maklumat', 'Details')}</p>
         <label className={label}>{t('Tajuk', 'Title')}<input className={input} value={f.title} maxLength={80} onChange={(e) => set('title', e.target.value)} placeholder={car ? t('cth. Perodua Myvi 1.5 AV 2022', 'e.g. Perodua Myvi 1.5 AV 2022') : food ? t('cth. Warung Mak Teh Nasi Kerabu', 'e.g. Warung Mak Teh Nasi Kerabu') : t('cth. Homestay Kayu 3 Bilik dekat Pantai', 'e.g. 3-Bedroom Wooden Homestay near the Beach')} /></label>
@@ -202,6 +223,8 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
           </>
         ) : food ? (
           <FoodFields d={d} setD={setD} halalVerified={Boolean(operator.halal_verified_at)} />
+        ) : shop ? (
+          <ShopFields d={d} setD={setD} />
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -232,7 +255,9 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
             <label className={label}>{t('Peraturan rumah (pilihan)', 'House rules (optional)')}<textarea className={cn(input, 'resize-none')} rows={2} maxLength={300} value={d.rules ?? ''} onChange={(e) => setD({ rules: e.target.value })} placeholder={t('cth. Tiada merokok, tiada haiwan peliharaan', 'e.g. No smoking, no pets')} /></label>
           </>
         )}
-        {food ? (
+        {shop ? (
+          <label className={label}>{t('Harga bermula dari (RM)', 'Prices from (RM)')}<span className="block text-xs font-normal text-ink-500">{t('Dipaparkan sebagai "Dari RM…". Harga sebenar ikut servis atau barang.', 'Shown as "From RM…". Actual prices depend on the service or product.')}</span><input className={input} type="number" inputMode="decimal" min={1} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('cth. 15', 'e.g. 15')} /></label>
+        ) : food ? (
           <label className={label}>{t('Anggaran harga makan seorang (RM)', 'Approximate price per person (RM)')}<span className="block text-xs font-normal text-ink-500">{t('Dipaparkan sebagai "± RM… seorang".', 'Shown as "± RM… per person".')}</span><input className={input} type="number" inputMode="decimal" min={1} value={f.price} onChange={(e) => set('price', e.target.value)} placeholder={t('cth. 10', 'e.g. 10')} /></label>
         ) : (
           <div className="grid grid-cols-3 gap-2">
@@ -245,7 +270,7 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
       </section>
 
       <section className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
-        <p className="font-bold">{car ? t('Lokasi pangkalan kereta', 'Car base location') : food ? t('Lokasi kedai / gerai', 'Shop / stall location') : t('Lokasi homestay', 'Homestay location')}</p>
+        <p className="font-bold">{car ? t('Lokasi pangkalan kereta', 'Car base location') : food || shop ? t('Lokasi kedai / gerai', 'Shop / stall location') : t('Lokasi homestay', 'Homestay location')}</p>
         <p className="text-xs text-ink-500">{car ? t('Penyewa akan menghantar lokasi ambil/hantar mereka kepada anda melalui WhatsApp. Lokasi ini untuk carian "berdekatan".', 'Renters send you their pickup/drop-off location on WhatsApp. This location is used for "nearby" searches.') : food ? t('Letak pin tepat di kedai atau gerai. Pemandu akan nampak kedai anda bila laluan mereka melaluinya.', 'Put the pin exactly on the shop or stall. Drivers will see your shop when their route passes it.') : t('Lokasi tepat homestay, dipaparkan kepada pengguna dengan butang Navigasi.', 'Exact homestay location, shown to users with a Navigate button.')}</p>
         <LocationPicker value={f.at} onChange={(c, area) => { set('at', c); if (area) setF((x) => ({ ...x, at: c, area_label: area })); }} />
         <label className={label}>{t('Nama kawasan', 'Area name')}<input className={input} value={f.area_label} maxLength={80} onChange={(e) => set('area_label', e.target.value)} placeholder={t('cth. Kota Bharu, Kelantan', 'e.g. Kota Bharu, Kelantan')} /></label>
@@ -268,7 +293,7 @@ function Editor({ userId, operator, listing, onSaved, onDeleted }: { userId: str
       {listing ? (
         <>
           <Photos userId={userId} listing={listing} onChange={(photos) => onSaved({ ...listing, photos })} />
-          {!food && (
+          {!hours && (
             <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
               <p className="mb-2 font-bold">{t('Kalendar kekosongan', 'Availability calendar')}</p>
               <Calendar listing={listing} onChange={(blocks) => onSaved({ ...listing, blocks })} />
@@ -470,6 +495,59 @@ function FoodFields({ d, setD, halalVerified }: { d: FoodDetails; setD: (p: Part
           </button>
         )}
         <span className="mt-1 block text-xs font-normal text-ink-500">{t('Gambar menu penuh boleh dimuat naik di bahagian Gambar.', 'Full menu photos can be uploaded in the Photos section.')}</span>
+      </fieldset>
+    </>
+  );
+}
+
+/** Shop & service: what kind of shop, opening hours, days off and what they sell or fix. */
+function ShopFields({ d, setD }: { d: ShopDetails & FoodDetails; setD: (p: Partial<ShopDetails & FoodDetails>) => void }) {
+  const [t] = useT();
+  const items = d.services_list ?? [];
+  const closed = new Set(d.closed_days ?? []);
+  const setItems = (next: MenuItem[]) => setD({ services_list: next });
+  return (
+    <>
+      <label className={label}>{t('Jenis kedai / servis', 'Kind of shop / service')}
+        <select className={input} value={d.shop_type ?? 'lain'} onChange={(e) => setD({ shop_type: e.target.value as ShopType })}>
+          {SHOP_TYPES.map((x) => <option key={x.id} value={x.id}>{t(x.label)}</option>)}
+        </select>
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className={label}>{t('Buka', 'Opens')}<input className={input} type="time" value={d.opens ?? ''} onChange={(e) => setD({ opens: e.target.value })} /></label>
+        <label className={label}>{t('Tutup', 'Closes')}<input className={input} type="time" value={d.closes ?? ''} onChange={(e) => setD({ closes: e.target.value })} /></label>
+      </div>
+      <fieldset>
+        <legend className={label}>{t('Hari cuti (tutup)', 'Days off (closed)')}</legend>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {DAYS.map((day, i) => {
+            const on = closed.has(i);
+            return (
+              <button key={day.en} type="button" aria-pressed={on} onClick={() => setD({ closed_days: on ? [...closed].filter((x) => x !== i) : [...closed, i].sort() })} className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', on ? 'bg-red-600 text-white' : 'bg-ink-100 dark:bg-ink-800')}>
+                {t(day)}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className={label}>{t('Servis / barang (', 'Services / products (')}{items.length}/{MENU_LIMIT})</legend>
+        <ul className="mt-1 space-y-1.5">
+          {items.map((m, i) => (
+            <li key={i} className="flex gap-1.5">
+              <input className={cn(input, 'mt-0 flex-1')} value={m.name} maxLength={50} placeholder={t('cth. Tukar minyak hitam', 'e.g. Oil change')} aria-label={t(`Servis ${i + 1}`, `Service ${i + 1}`)} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <input className={cn(input, 'mt-0 w-24')} type="number" inputMode="decimal" min={0} value={m.price ?? ''} placeholder="RM" aria-label={t(`Harga servis ${i + 1}`, `Price of service ${i + 1}`)} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, price: e.target.value ? Number(e.target.value) : undefined } : x)))} />
+              <button type="button" aria-label={t(`Buang servis ${i + 1}`, `Remove service ${i + 1}`)} onClick={() => setItems(items.filter((_, j) => j !== i))} className="grid w-10 shrink-0 place-items-center rounded-xl text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800">
+                <Trash2 className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        {items.length < MENU_LIMIT && (
+          <button type="button" onClick={() => setItems([...items, { name: '' }])} className="mt-1.5 rounded-lg bg-ink-100 px-3 py-1.5 text-xs font-semibold dark:bg-ink-800">
+            {t('+ Tambah servis / barang', '+ Add service / product')}
+          </button>
+        )}
       </fieldset>
     </>
   );

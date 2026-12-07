@@ -1,5 +1,5 @@
 import { usePageMeta } from '@/hooks/usePageMeta';
-import { ArrowLeft, Bath, Utensils, BedDouble, Car, ChevronLeft, ChevronRight, Clock, Fuel, Home, Info, MapPin, Navigation, Phone, Share2, Users } from 'lucide-react';
+import { ArrowLeft, Bath, Utensils, BedDouble, Car, ChevronLeft, ChevronRight, Clock, Fuel, Home, Info, MapPin, Navigation, Phone, Share2, Store, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AvailabilityCalendar } from '@/components/business/AvailabilityCalendar';
@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useLocation } from '@/contexts/LocationContext';
 import { useIsNavigating } from '@/contexts/RoutingContext';
 import { useShowOnMap } from '@/hooks/useShowOnMap';
-import { AMENITIES, DAYS, FOOD_SERVICES, FOOD_TYPES, FUELS, HALAL_LABEL, HOMESTAY_TYPES, rm } from '@/lib/listingLabels';
+import { AMENITIES, DAYS, FOOD_SERVICES, FOOD_TYPES, FUELS, HALAL_LABEL, HOMESTAY_TYPES, rm, SHOP_TYPES } from '@/lib/listingLabels';
 import { enquiryText, estimateTotal, foodEnquiryText, msisdn, overlapsBlocked, whatsappUrl } from '@/lib/rentalContact';
 import { formatTime, isOpenNow } from '@/utils/openingHours';
 import { fetchPublicListing, logListingEvent, type PublicListing } from '@/services/marketService';
@@ -61,7 +61,7 @@ export function ListingPage() {
         ) : l === null ? (
           <EmptyState icon={Home} title={t('Sewaan tidak dijumpai', 'Rental not found')}>{t('Mungkin sudah tamat atau dijeda oleh pemilik.', 'It may have ended or been paused by the owner.')} <Link to="/sewa" className="font-semibold text-jade-600 underline">{t('Lihat sewaan lain', 'See other rentals')}</Link></EmptyState>
         ) : (
-          l.kind === 'food' ? <FoodDetail l={l} /> : <Detail l={l} />
+          l.kind === 'food' || l.kind === 'shop' ? <FoodDetail l={l} /> : <Detail l={l} />
         )}
       </div>
     </section>
@@ -245,7 +245,9 @@ function Detail({ l }: { l: PublicListing }) {
 }
 
 /** Restaurant / warung / stall: open now, hours, services, halal, menu, WhatsApp. */
+/** A food business or a shop/service: opening hours, what they sell, WhatsApp. */
 function FoodDetail({ l }: { l: PublicListing }) {
+  const shop = l.kind === 'shop';
   const [t] = useT();
   const d = l.details;
   const showOnMap = useShowOnMap();
@@ -270,12 +272,13 @@ function FoodDetail({ l }: { l: PublicListing }) {
               </span>
             )}
             {halal && <span className="rounded-full bg-ink-200/70 px-2.5 py-0.5 font-semibold dark:bg-ink-800">{halal}</span>}
-            <span className="font-semibold">± {rm(l.price)} {t('seorang', 'per person')}</span>
+            <span className="font-semibold">{shop ? `${t('Dari', 'From')} ${rm(l.price)}` : `± ${rm(l.price)} ${t('seorang', 'per person')}`}</span>
           </div>
         </div>
 
         <ul className="grid grid-cols-2 gap-2 text-sm">
-          {d.food_type && <li className="flex items-center gap-2 rounded-xl bg-white p-2.5 ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800"><Utensils className="size-4 shrink-0 text-jade-600" /> {(() => { const ft = FOOD_TYPES.find((x) => x.id === d.food_type); return ft ? t(ft.label) : null; })()}</li>}
+          {shop && d.shop_type && <li className="col-span-2 flex items-center gap-2 rounded-xl bg-white p-2.5 ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800"><Store className="size-4 shrink-0 text-jade-600" /> {(() => { const st = SHOP_TYPES.find((x) => x.id === d.shop_type); return st ? t(st.label) : null; })()}</li>}
+          {!shop && d.food_type && <li className="flex items-center gap-2 rounded-xl bg-white p-2.5 ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800"><Utensils className="size-4 shrink-0 text-jade-600" /> {(() => { const ft = FOOD_TYPES.find((x) => x.id === d.food_type); return ft ? t(ft.label) : null; })()}</li>}
           {d.opens && d.closes && <li className="flex items-center gap-2 rounded-xl bg-white p-2.5 ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800"><Clock className="size-4 shrink-0 text-jade-600" /> {d.opens === d.closes ? t('Buka 24 jam', 'Open 24 hours') : `${formatTime(d.opens)} – ${formatTime(d.closes)}`}</li>}
           {closed.length > 0 && <li className="col-span-2 rounded-xl bg-white p-2.5 ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">{t('Cuti:', 'Closed:')} {closed.join(', ')}</li>}
         </ul>
@@ -284,11 +287,11 @@ function FoodDetail({ l }: { l: PublicListing }) {
         )}
         {l.description && <p className="whitespace-pre-line text-[15px] leading-relaxed">{l.description}</p>}
 
-        {(d.menu ?? []).length > 0 && (
+        {((shop ? d.services_list : d.menu) ?? []).length > 0 && (
           <div className="rounded-2xl bg-white p-4 ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
-            <p className="mb-2 font-bold">Menu</p>
+            <p className="mb-2 font-bold">{shop ? t('Servis & harga', 'Services & prices') : 'Menu'}</p>
             <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-              {(d.menu ?? []).map((m, i) => (
+              {((shop ? d.services_list : d.menu) ?? []).map((m, i) => (
                 <li key={i} className="flex justify-between gap-3 py-1.5 text-sm">
                   <span>{m.name}</span>
                   {m.price != null && <span className="shrink-0 font-semibold tabular-nums">{rm(m.price)}</span>}
@@ -324,7 +327,7 @@ function FoodDetail({ l }: { l: PublicListing }) {
             <Navigation className="size-5" />
           </button>
         </div>
-        <p className="text-center text-[11px] text-ink-500">{t('Tempahan dan bayaran terus dengan peniaga. JalanGo menyemak IC dan premis peniaga.', 'Orders and payment are directly with the seller. JalanGo checks the seller’s IC and premises.')}</p>
+        <p className="text-center text-[11px] text-ink-500">{shop ? t('Urusan dan bayaran terus dengan peniaga. JalanGo menyemak premis peniaga.', 'Dealings and payment are directly with the seller. JalanGo checks the seller’s premises.') : t('Tempahan dan bayaran terus dengan peniaga. JalanGo menyemak IC dan premis peniaga.', 'Orders and payment are directly with the seller. JalanGo checks the seller’s IC and premises.')}</p>
       </div>
     </>
   );

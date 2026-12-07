@@ -5,6 +5,7 @@ export const KIND_LABEL: Record<OperatorKind, Msg> = {
   homestay: { ms: 'Homestay / rumah sewa', en: 'Homestay / house for rent' },
   car_rental: { ms: 'Kereta sewa', en: 'Car rental' },
   food: { ms: 'Restoran / warung / gerai', en: 'Restaurant / warung / stall' },
+  shop: { ms: 'Kedai & servis (bengkel, runcit, dobi, gunting…)', en: 'Shop & service (workshop, grocer, laundry, barber…)' },
 };
 
 export const DOC_LABEL: Record<DocKind, Msg> = {

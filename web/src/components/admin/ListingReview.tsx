@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/cn';
-import { AMENITIES, DAYS, FOOD_SERVICES, FOOD_TYPES, FUELS, HALAL_LABEL, HOMESTAY_TYPES, LISTING_STATUS, PHOTO_STATUS, rm } from '@/lib/listingLabels';
-import { fetchListingsForReview, listingPhotoUrls, reviewListing, reviewListingPhoto, type ListingForReview, type ListingPhoto } from '@/services/listingService';
+import { AMENITIES, DAYS, FOOD_SERVICES, FOOD_TYPES, FUELS, HALAL_LABEL, HOMESTAY_TYPES, LISTING_STATUS, PHOTO_STATUS, rm, SHOP_TYPES } from '@/lib/listingLabels';
+import { fetchListingClaim, fetchListingsForReview, listingPhotoUrls, reviewListing, reviewListingPhoto, type ListingClaim, type ListingForReview, type ListingPhoto } from '@/services/listingService';
 
 /** Admin: review new / changed listings and every new photo before anyone sees them. */
 export function ListingReview() {
@@ -49,6 +49,7 @@ function Card({ l, urls, onDone }: { l: ListingForReview; urls: Record<string, s
   const [error, setError] = useState<string | null>(null);
   const car = l.kind === 'car_rental';
   const food = l.kind === 'food';
+  const shop = l.kind === 'shop';
   const d = l.details;
   const s = LISTING_STATUS[l.status];
 
@@ -70,7 +71,13 @@ function Card({ l, urls, onDone }: { l: ListingForReview; urls: Record<string, s
       setPhotos((x) => x.map((y) => (y.id === p.id ? { ...y, status: approve ? 'approved' : 'rejected' } : y)));
     }, false);
 
-  const facts = food
+  const facts = shop
+    ? [
+        SHOP_TYPES.find((x) => x.id === d.shop_type)?.label.ms,
+        d.opens && d.closes ? `${d.opens}–${d.closes}` : 'waktu buka tiada',
+        (d.closed_days ?? []).length ? `cuti ${(d.closed_days ?? []).map((i) => DAYS[i].ms).join(', ')}` : null,
+      ]
+    : food
     ? [
         FOOD_TYPES.find((x) => x.id === d.food_type)?.label.ms,
         d.opens && d.closes ? `${d.opens}–${d.closes}` : 'waktu buka tiada',
@@ -87,12 +94,12 @@ function Card({ l, urls, onDone }: { l: ListingForReview; urls: Record<string, s
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-bold">{l.title}</p>
-          <p className="text-xs text-ink-500">{l.operator?.business_name} · {car ? 'Kereta sewa' : food ? 'Kedai makan' : 'Homestay'}</p>
+          <p className="text-xs text-ink-500">{l.operator?.business_name} · {car ? 'Kereta sewa' : food ? 'Kedai makan' : shop ? 'Kedai & servis' : 'Homestay'}</p>
         </div>
         <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold', s.tone)}>{s.text.ms}</span>
       </div>
       <p className="mt-2 text-sm">
-        {food ? <>± <strong>{rm(l.price)}</strong> seorang</> : <><strong>{rm(l.price)}</strong>/{car ? 'hari' : 'malam'}</>}
+        {shop ? <>dari <strong>{rm(l.price)}</strong></> : food ? <>± <strong>{rm(l.price)}</strong> seorang</> : <><strong>{rm(l.price)}</strong>/{car ? 'hari' : 'malam'}</>}
         {l.weekend_price ? ` · hujung minggu ${rm(l.weekend_price)}` : ''}
         {l.deposit ? ` · deposit ${rm(l.deposit)}` : ''}
       </p>
@@ -103,6 +110,10 @@ function Card({ l, urls, onDone }: { l: ListingForReview; urls: Record<string, s
       {food && (d.menu ?? []).length > 0 && (
         <p className="mt-1 text-xs text-ink-600 dark:text-ink-300">Menu: {(d.menu ?? []).map((m) => (m.price != null ? `${m.name} ${rm(m.price)}` : m.name)).join(' · ')}</p>
       )}
+      {shop && (d.services_list ?? []).length > 0 && (
+        <p className="mt-1 text-xs text-ink-600 dark:text-ink-300">Servis: {(d.services_list ?? []).map((m) => (m.price != null ? `${m.name} ${rm(m.price)}` : m.name)).join(' · ')}</p>
+      )}
+      {l.poi_id && <ClaimCheck listingId={l.id} title={l.title} />}
       <a className="mt-1 inline-flex items-center gap-1 text-xs text-sky-600" href={`https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}`} target="_blank" rel="noreferrer">
         <MapPin className="size-3.5" /> {l.area_label} · lihat lokasi
       </a>
@@ -134,5 +145,34 @@ function Card({ l, urls, onDone }: { l: ListingForReview; urls: Record<string, s
       )}
       {error && <p role="alert" className="mt-2 text-xs text-red-600">{error}</p>}
     </li>
+  );
+}
+
+/** "Ini bisnes saya": the map place this listing claims, so the admin can check it is the same business. */
+function ClaimCheck({ listingId, title }: { listingId: string; title: string }) {
+  const [c, setC] = useState<ListingClaim | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    fetchListingClaim(listingId)
+      .then((x) => live && setC(x))
+      .catch(() => live && setC(null));
+    return () => {
+      live = false;
+    };
+  }, [listingId]);
+  if (c === undefined) return null;
+  if (!c) return <p className="mt-1 text-xs text-ink-500">Menuntut tempat peta (tidak dapat dibaca).</p>;
+  const far = c.distance_m > 300;
+  return (
+    <div className={cn('mt-2 rounded-xl p-2 text-xs ring-1', far || c.other_claims > 0 ? 'bg-amber-400/10 ring-amber-500/40' : 'bg-sky-500/10 ring-sky-500/30')}>
+      <p className="font-semibold">Menuntut tempat di peta: {c.name}</p>
+      <p className="text-ink-600 dark:text-ink-300">
+        {c.address ?? 'tiada alamat'} · {c.distance_m} m dari lokasi listing
+        {c.name.trim().toLowerCase() !== title.trim().toLowerCase() ? ' · nama berbeza' : ''}
+      </p>
+      {far && <p className="font-semibold text-amber-700 dark:text-amber-300">Lokasi listing jauh dari tempat yang dituntut. Pastikan ini bisnes yang sama.</p>}
+      {c.other_claims > 0 && <p className="font-semibold text-amber-700 dark:text-amber-300">{c.other_claims} listing lain juga menuntut tempat ini.</p>}
+      <p className="mt-1 text-ink-500">Semak gambar premis dan papan tanda sepadan dengan tempat ini sebelum lulus.</p>
+    </div>
   );
 }

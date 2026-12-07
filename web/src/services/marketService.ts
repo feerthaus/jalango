@@ -72,7 +72,7 @@ export async function fetchPublicListings(kind?: OperatorKind): Promise<PublicLi
 /** Just enough to pin a business on the map (live listings of approved businesses; RLS returns only those). */
 export interface BusinessPin {
   id: string;
-  kind: 'homestay' | 'car_rental' | 'food';
+  kind: OperatorKind;
   title: string;
   area_label: string;
   latitude: number;
@@ -97,6 +97,21 @@ export async function fetchPublicListing(id: string): Promise<PublicListing | nu
   return (await attach([data as Listing]))[0] ?? null;
 }
 
+/**
+ * Local Discovery reach: businesses shown in search, or a map pin tapped.
+ * Counted once per phone, listing, kind and day; never blocks the UI.
+ * Only the listing IDs and the random device ID are sent, never the search text.
+ */
+export function logListingReach(listingIds: string[], action: 'search' | 'pin'): void {
+  const id = deviceId();
+  const ids = [...new Set(listingIds)].slice(0, 10);
+  if (!supabase || !id || ids.length === 0) return;
+  void supabase.rpc('log_listing_reach', { p_listings: ids, p_action: action, p_device: id }).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
 /** Counted once per phone, listing, action and day. Never blocks the UI. */
 export function logListingEvent(listingId: string, action: ListingAction): void {
   const id = deviceId();
@@ -112,16 +127,35 @@ export interface ListingStats {
   whatsapp: number;
   calls: number;
   directions: number;
+  /** shown in JalanGo search (once a day per phone) */
+  searches: number;
+  /** map pin tapped */
+  pins: number;
 }
 
 /** The signed-in owner's numbers for the last 30 days, by listing. */
 export async function fetchMyListingStats(): Promise<Record<string, ListingStats>> {
-  const { data, error } = await client().rpc('my_listing_stats');
+  const [{ data, error }, reach] = await Promise.all([
+    client().rpc('my_listing_stats'),
+    // search & pin reach is a separate count; missing it only hides those two numbers
+    client().rpc('my_listing_reach').then(
+      (r) => (r.error ? [] : ((r.data ?? []) as { listing_id: string; searches: number | string; pins: number | string }[])),
+      () => [],
+    ),
+  ]);
   if (error) throw toReportError(error);
+  const byId = new Map(reach.map((r) => [r.listing_id, r]));
   return Object.fromEntries(
-    ((data ?? []) as ({ listing_id: string } & Record<keyof ListingStats, number | string>)[]).map((r) => [
+    ((data ?? []) as ({ listing_id: string } & Record<'views' | 'whatsapp' | 'calls' | 'directions', number | string>)[]).map((r) => [
       r.listing_id,
-      { views: Number(r.views), whatsapp: Number(r.whatsapp), calls: Number(r.calls), directions: Number(r.directions) },
+      {
+        views: Number(r.views),
+        whatsapp: Number(r.whatsapp),
+        calls: Number(r.calls),
+        directions: Number(r.directions),
+        searches: Number(byId.get(r.listing_id)?.searches ?? 0),
+        pins: Number(byId.get(r.listing_id)?.pins ?? 0),
+      },
     ]),
   );
 }

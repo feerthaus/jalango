@@ -33,6 +33,12 @@ export interface MenuItem {
   name: string;
   price?: number;
 }
+export type ShopType = 'bengkel' | 'runcit' | 'dobi' | 'gunting' | 'kecantikan' | 'telefon' | 'kesihatan' | 'servis' | 'lain';
+export interface ShopDetails {
+  shop_type?: ShopType;
+  /** what they sell or fix, with an optional price (up to 25) */
+  services_list?: MenuItem[];
+}
 export interface FoodDetails {
   food_type?: FoodType;
   menu?: MenuItem[];
@@ -68,7 +74,9 @@ export interface Listing {
   longitude: number;
   area_label: string;
   service_radius_km: number | null;
-  details: CarDetails & HomestayDetails & FoodDetails;
+  details: CarDetails & HomestayDetails & FoodDetails & ShopDetails;
+  /** "Ini bisnes saya": the map place (JalanGo POI) this listing claims */
+  poi_id?: string | null;
   insurance_expires_on: string | null;
   status: ListingStatus;
   review_note: string | null;
@@ -80,13 +88,13 @@ export interface Listing {
   blocks?: { day: string }[];
 }
 
-export type ListingInput = Pick<Listing, 'title' | 'description' | 'price' | 'weekend_price' | 'deposit' | 'latitude' | 'longitude' | 'area_label' | 'service_radius_km' | 'details' | 'insurance_expires_on'>;
+export type ListingInput = Pick<Listing, 'title' | 'description' | 'price' | 'weekend_price' | 'deposit' | 'latitude' | 'longitude' | 'area_label' | 'service_radius_km' | 'details' | 'insurance_expires_on'> & { poi_id?: string | null };
 
-export const PHOTO_LIMIT: Record<OperatorKind, number> = { car_rental: 8, homestay: 12, food: 12 };
+export const PHOTO_LIMIT: Record<OperatorKind, number> = { car_rental: 8, homestay: 12, food: 12, shop: 8 };
 export const MENU_LIMIT = 25;
 export const LISTING_LIMIT = 10;
 export const LISTINGS_BUCKET = 'listing-photos';
-const COLS = 'id,operator_id,kind,title,description,price,weekend_price,deposit,latitude,longitude,area_label,service_radius_km,details,insurance_expires_on,status,review_note,reviewed_at,approved_hash,created_at,updated_at';
+const COLS = 'id,operator_id,kind,title,description,price,weekend_price,deposit,latitude,longitude,area_label,service_radius_km,details,insurance_expires_on,status,review_note,reviewed_at,approved_hash,created_at,updated_at,poi_id';
 /** Photo columns anyone may read: no storage path (it can hold an account id; P0 privacy fix). */
 export const PHOTO_COLS = 'id,listing_id,position,status,created_at';
 
@@ -190,6 +198,22 @@ export interface ListingForReview extends Listing {
 }
 
 /** Listings waiting for review, and live listings with photos waiting. */
+/** Admin: the map place a listing claims ("Ini bisnes saya"). */
+export interface ListingClaim {
+  name: string;
+  address: string | null;
+  category: string;
+  lat: number;
+  lng: number;
+  distance_m: number;
+  other_claims: number;
+}
+export async function fetchListingClaim(listingId: string): Promise<ListingClaim | null> {
+  const { data, error } = await client().rpc('admin_listing_claim', { p_listing: listingId });
+  if (error) throw toReportError(error);
+  return (data as ListingClaim | null) ?? null;
+}
+
 export async function fetchListingsForReview(): Promise<ListingForReview[]> {
   const { data, error } = await client()
     .from('listings')

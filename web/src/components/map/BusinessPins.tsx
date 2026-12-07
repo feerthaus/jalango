@@ -3,13 +3,13 @@ import type { FeatureCollection, Point } from 'geojson';
 import { useEffect, useMemo, useState } from 'react';
 import { useMapContext } from '@/contexts/MapContext';
 import { useIsNavigating } from '@/contexts/RoutingContext';
-import { fetchBusinessPins, type BusinessPin } from '@/services/marketService';
+import { fetchBusinessPins, logListingReach, type BusinessPin } from '@/services/marketService';
 
 const SOURCE = 'jg-business';
 const PINS = 'jg-business-pins';
 const CLUSTERS = 'jg-business-clusters';
 const ICON = 'jg-business-pin';
-const KIND_LABEL: Record<BusinessPin['kind'], string> = { homestay: 'Homestay', car_rental: 'Kereta sewa', food: 'Kedai makan' };
+const KIND_LABEL: Record<BusinessPin['kind'], string> = { homestay: 'Homestay', car_rental: 'Kereta sewa', food: 'Kedai makan', shop: 'Kedai & servis' };
 
 /** A small green pin with a shop-front dot: JalanGo's checked businesses. */
 function pinImage(): ImageData | null {
@@ -134,6 +134,7 @@ export function BusinessPins() {
       const id = e.features?.[0]?.properties?.id as string | undefined;
       const p = pins.find((x) => x.id === id);
       if (!p) return;
+      logListingReach([p.id], 'pin');
       selectPlace({
         id: `listing:${p.id}`,
         listingId: p.id,

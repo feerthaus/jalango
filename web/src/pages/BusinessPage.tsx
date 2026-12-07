@@ -1,5 +1,5 @@
 import { usePageMeta } from '@/hooks/usePageMeta';
-import { Car, CheckCircle2, FileText, Home, Loader2, Plus, Trash2, Upload, Utensils } from 'lucide-react';
+import { Car, CheckCircle2, FileText, Home, Loader2, Plus, Store, Trash2, Upload, Utensils } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthForm } from '@/components/auth/AuthForm';
@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { normalizePhone } from '@/lib/driverProfile';
 import { cn } from '@/lib/cn';
 import { DOC_LABEL, KIND_LABEL, MY_STATES, STATUS_LABEL } from '@/lib/operatorLabels';
+import { clearClaim, readClaim } from '@/lib/businessClaim';
 import { useT } from '@/lib/i18n';
 import { PAGE_TEXT } from '@/lib/sitePaths';
 import {
@@ -77,7 +78,7 @@ export function BusinessPage() {
             <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Bisnes anda', 'Your businesses')}>
               {items.map(({ operator: o }) => (
                 <button key={o.id} type="button" role="tab" aria-selected={operator?.id === o.id} onClick={() => pick(o.id)} className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1', operator?.id === o.id ? 'bg-jade-500 text-ink-950 ring-jade-500' : 'bg-white ring-ink-200 dark:bg-ink-900 dark:ring-ink-700')}>
-                  {o.kind === 'homestay' ? <Home className="size-3.5" /> : o.kind === 'car_rental' ? <Car className="size-3.5" /> : <Utensils className="size-3.5" />}
+                  <KindIcon kind={o.kind} className="size-3.5" />
                   <span className="max-w-[10rem] truncate">{o.business_name}</span>
                 </button>
               ))}
@@ -89,6 +90,7 @@ export function BusinessPage() {
             </div>
           )}
           {operator ? <StatusCard operator={operator} docs={docs} /> : <Intro />}
+          <ClaimNote />
           {operator?.status === 'approved' && <MyListings operator={operator} />}
           <DetailsForm key={operator?.id ?? 'new'} userId={user.id} operator={operator} onSaved={(o) => setOperator(o)} />
           {operator && <Documents key={operator.id} userId={user.id} operator={operator} docs={docs} onChange={setDocs} />}
@@ -108,6 +110,7 @@ function Intro() {
         <li>{t('Pelanggan hubungi anda terus melalui WhatsApp. JalanGo tidak mengambil komisen.', 'Customers contact you directly on WhatsApp. JalanGo takes no commission.')}</li>
         <li>{t('Semua operator disemak dahulu supaya pengguna percaya.', 'Every operator is checked first so users can trust them.')}</li>
         <li><strong>{t('Homestay:', 'Homestay:')}</strong> {t('IC pemilik + bukti pemilikan atau kebenaran.', 'Owner\'s IC + proof of ownership or permission.')}</li>
+        <li><strong>{t('Kedai & servis:', 'Shop & service:')}</strong> {t('gambar premis sahaja (SSM dan lesen majlis jika ada). Bisnes anda muncul dalam carian dan peta JalanGo.', 'just a photo of the premises (SSM and council licence if any). Your business shows in JalanGo search and on the map.')}</li>
         <li><strong>{t('Kereta sewa:', 'Rental car:')}</strong> {t('SSM. Lesen APAD dan insurans digalakkan: operator berlesen mendapat lencana', 'SSM. An APAD licence and insurance are encouraged: licensed operators get the badge')} <strong>{t('Berlesen APAD', 'APAD licensed')}</strong>.</li>
       </ul>
     </div>
@@ -146,7 +149,12 @@ function StatusCard({ operator, docs }: { operator: Operator; docs: OperatorDocu
 
 function DetailsForm({ userId, operator, onSaved }: { userId: string; operator: Operator | null; onSaved: (o: Operator) => void }) {
   const [t] = useT();
-  const [f, setF] = useState<OperatorInput>(() => (operator ? toInput(operator) : EMPTY));
+  const [f, setF] = useState<OperatorInput>(() => {
+    if (operator) return toInput(operator);
+    // "Ini bisnes saya" from the map: start with that place's name and kind
+    const claim = readClaim();
+    return claim ? { ...EMPTY, kind: claim.kind, business_name: claim.name.slice(0, 80) } : EMPTY;
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -195,15 +203,15 @@ function DetailsForm({ userId, operator, onSaved }: { userId: string; operator: 
     <form onSubmit={submit} className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-ink-200 dark:bg-ink-900 dark:ring-ink-800">
       <p className="font-bold">{operator ? t('Maklumat bisnes', 'Business details') : t('1. Maklumat bisnes', '1. Business details')}</p>
       <fieldset disabled={locked || busy} className="space-y-3">
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Jenis bisnes', 'Business type')}>
-          {(['homestay', 'car_rental', 'food'] as OperatorKind[]).map((k) => (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t('Jenis bisnes', 'Business type')}>
+          {(['homestay', 'car_rental', 'food', 'shop'] as OperatorKind[]).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={f.kind === k} onClick={() => set('kind', k)} disabled={Boolean(operator)} className={cn('flex flex-col items-center gap-1 rounded-xl p-3 text-sm font-semibold ring-2 disabled:cursor-not-allowed', f.kind === k ? 'bg-jade-500/10 ring-jade-500' : 'ring-ink-200 dark:ring-ink-700', operator && f.kind !== k && 'opacity-40')}>
-              {k === 'homestay' ? <Home className="size-6" /> : k === 'car_rental' ? <Car className="size-6" /> : <Utensils className="size-6" />}
-              {k === 'homestay' ? 'Homestay' : k === 'car_rental' ? t('Kereta sewa', 'Rental car') : t('Kedai makan', 'Food business')}
+              <KindIcon kind={k} className="size-6" />
+              {k === 'homestay' ? 'Homestay' : k === 'car_rental' ? t('Kereta sewa', 'Rental car') : k === 'food' ? t('Kedai makan', 'Food business') : t('Kedai & servis', 'Shop & service')}
             </button>
           ))}
         </div>
-        <label className="block text-sm font-semibold">{t('Nama bisnes', 'Business name')}<input className={input} value={f.business_name} maxLength={80} required onChange={(e) => set('business_name', e.target.value)} placeholder={car ? t('cth. Kereta Sewa Maju Sdn Bhd', 'e.g. Kereta Sewa Maju Sdn Bhd') : f.kind === 'food' ? t('cth. Warung Mak Teh Nasi Kerabu', 'e.g. Warung Mak Teh Nasi Kerabu') : t('cth. Homestay Pak Mat Pantai Cahaya Bulan', 'e.g. Homestay Pak Mat Pantai Cahaya Bulan')} /></label>
+        <label className="block text-sm font-semibold">{t('Nama bisnes', 'Business name')}<input className={input} value={f.business_name} maxLength={80} required onChange={(e) => set('business_name', e.target.value)} placeholder={car ? t('cth. Kereta Sewa Maju Sdn Bhd', 'e.g. Kereta Sewa Maju Sdn Bhd') : f.kind === 'food' ? t('cth. Warung Mak Teh Nasi Kerabu', 'e.g. Warung Mak Teh Nasi Kerabu') : f.kind === 'shop' ? t('cth. Bengkel Motor Ah Seng', 'e.g. Bengkel Motor Ah Seng') : t('cth. Homestay Pak Mat Pantai Cahaya Bulan', 'e.g. Homestay Pak Mat Pantai Cahaya Bulan')} /></label>
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-sm font-semibold">{t('Negeri', 'State')}
             <select className={input} value={f.state} required onChange={(e) => set('state', e.target.value)}>
@@ -342,4 +350,41 @@ function toInput(o: Operator): OperatorInput {
     insurance_expires_on: o.insurance_expires_on ?? '',
     licence_disclaimer_at: o.licence_disclaimer_at,
   };
+}
+
+function KindIcon({ kind, className }: { kind: OperatorKind; className?: string }) {
+  if (kind === 'homestay') return <Home className={className} />;
+  if (kind === 'car_rental') return <Car className={className} />;
+  if (kind === 'food') return <Utensils className={className} />;
+  return <Store className={className} />;
+}
+
+/** "Ini bisnes saya" was tapped on a map place: say what happens next. */
+function ClaimNote() {
+  const [t] = useT();
+  const [claim, setClaim] = useState(readClaim);
+  if (!claim) return null;
+  return (
+    <div className="rounded-2xl bg-sky-500/10 p-3 text-sm ring-1 ring-sky-500/30">
+      <p>
+        {t('Anda menuntut tempat di peta:', 'You are claiming a place on the map:')} <strong>{claim.name}</strong>
+      </p>
+      <p className="mt-1 text-xs text-ink-600 dark:text-ink-300">
+        {t(
+          'Daftar bisnes anda di bawah. Selepas diluluskan, tambah listing: nama dan lokasi tempat ini akan diisi untuk anda, dan admin menyemak tuntutan ini bersama listing.',
+          'Register your business below. Once approved, add a listing: this place’s name and location are filled in for you, and an admin checks the claim with the listing.',
+        )}
+      </p>
+      <button
+        type="button"
+        className="mt-1 text-xs font-semibold text-sky-700 underline dark:text-sky-300"
+        onClick={() => {
+          clearClaim();
+          setClaim(null);
+        }}
+      >
+        {t('Batal tuntutan', 'Cancel claim')}
+      </button>
+    </div>
+  );
 }

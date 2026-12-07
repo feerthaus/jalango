@@ -25,6 +25,7 @@ const KINDS: { id: OperatorKind | 'all'; label: Msg; icon?: typeof Car }[] = [
   { id: 'car_rental', label: { ms: 'Kereta sewa', en: 'Car rental' }, icon: Car },
   { id: 'homestay', label: { ms: 'Homestay', en: 'Homestay' }, icon: Home },
   { id: 'food', label: { ms: 'Makan', en: 'Food' }, icon: Utensils },
+  { id: 'shop', label: { ms: 'Kedai & servis', en: 'Shops & services' }, icon: Store },
 ];
 
 /** "Sewa & Makan": verified car rentals, homestays and food businesses, nearest first. Never shown while driving. */
@@ -124,7 +125,7 @@ export function SewaPage() {
         ))}
       </ul>
       <p className="mt-6 text-center text-xs text-ink-500">
-        {t('Ada kereta sewa, homestay atau kedai makan?', 'Own a rental car, homestay or food business?')} <Link to="/business" className="font-semibold text-jade-600 underline">{t('Daftar perniagaan', 'Register your business')}</Link>
+        {t('Ada bisnes? Kereta sewa, homestay, kedai makan atau kedai & servis.', 'Own a business? Car rental, homestay, food or a shop & service.')} <Link to="/business" className="font-semibold text-jade-600 underline">{t('Daftar perniagaan', 'Register your business')}</Link>
       </p>
     </PagePanel>
   );
