@@ -300,7 +300,9 @@ export async function searchPlaces(query: string, near?: Coordinates, limit = 8,
   // No top result holds every typed word ("ktm gemas" finds "Ktm Mart" and "Nasi Ayam Gemas",
   // not "Stesen KTMB Gemas"): try the usual Malaysian alternatives, then OpenStreetMap.
   if (results.length > 0 && !results.slice(0, 3).some((p) => matchScore(p, q) === 2)) {
-    const variants = queryVariants(q, extraSynonyms).slice(0, 2);
+    // "park and ride ktm rawang": also look for the place itself ("stesen ktmb rawang", "ktm rawang")
+    const core = withoutFacility(q);
+    const variants = [...new Set([...(core ? [...queryVariants(core, extraSynonyms).slice(0, 1), core] : []), ...queryVariants(q, extraSynonyms)])].slice(0, 3);
     const extra = (await Promise.all(variants.map((v) => searchBox(v, near, limit).catch(() => [] as Place[])))).flat();
     results = mergePlaces(results, extra, limit * 3);
     if (!results.some((p) => matchScore(p, q) > 0)) {
@@ -348,12 +350,47 @@ export function matchScore(p: Pick<Place, 'name' | 'address'>, q: string): 0 | 1
   return nameHasAllTokens(`${p.name} ${p.address ?? ''}`, q) ? 1 : 0;
 }
 
-/** Places matching every typed word first; otherwise the search's own order (nearness, relevance). */
+/** Words that say nothing about which place ("park and ride ktm rawang": "and"). */
+const STOP_WORDS = new Set(['and', 'n', 'the', 'dan', 'di', 'ke', 'at', 'of']);
+/** Kinds of place: many places share them, so they count less than a name ("rawang") */
+const GENERIC_WORDS = new Set(['park', 'ride', 'parking', 'carpark', 'car', 'jalan', 'jln', 'taman', 'tmn', 'kedai', 'restoran', 'restaurant', 'cafe', 'hotel', 'hospital', 'klinik', 'masjid', 'surau', 'sekolah', 'school', 'pasar', 'mall', 'shop', 'centre', 'center', 'bandar', 'kampung', 'kg']);
+/** Transit words: more telling than "park", less than a place name */
+const TRANSIT_WORDS = new Set(['ktm', 'ktmb', 'lrt', 'mrt', 'brt', 'stesen', 'station', 'komuter', 'monorel', 'monorail', 'ets']);
+
+/**
+ * How much of the search a place covers, weighting place names ("rawang") over
+ * kinds of place ("park", "ride"). So "park and ride ktm rawang" ranks places
+ * in Rawang above Park and Rides elsewhere.
+ */
+export function coverage(p: Pick<Place, 'name' | 'address'>, q: string): number {
+  const name = compactName(p.name);
+  const all = compactName(`${p.name} ${p.address ?? ''}`);
+  let score = 0;
+  for (const w of q.toLowerCase().split(/\s+/)) {
+    const t = compactName(w);
+    if (!t || STOP_WORDS.has(t)) continue;
+    const weight = GENERIC_WORDS.has(t) ? 1 : TRANSIT_WORDS.has(t) ? 2 : 5;
+    if (name.includes(t)) score += weight;
+    else if (all.includes(t)) score += weight * 0.75;
+  }
+  return score;
+}
+
+/** Places matching every typed word first, then those covering most of it; otherwise the search's own order (nearness, relevance). */
 export function rankByMatch(list: Place[], q: string): Place[] {
   return list
-    .map((p, i) => ({ p, i, s: matchScore(p, q) }))
-    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((p, i) => ({ p, i, s: matchScore(p, q), c: coverage(p, q) }))
+    .sort((a, b) => b.s - a.s || b.c - a.c || a.i - b.i)
     .map((x) => x.p);
+}
+
+/** "park and ride ktm rawang" → "ktm rawang": the facility words around a place, dropped to find the place itself. */
+export function withoutFacility(q: string): string | null {
+  const core = q
+    .replace(/\b(park\s*(and|&|n)\s*ride|park\s*&\s*ride|car\s*park|parking|tempat\s+letak\s+kereta|pintu\s+masuk|entrance|drop\s*off|pick\s*up)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return core && core.toLowerCase() !== q.trim().toLowerCase() && compactName(core).length >= 3 ? core : null;
 }
 
 /** Lower-case letters and digits only: "Awana SkyWay" → "awanaskyway". */
