@@ -14,7 +14,7 @@ import type { Coordinates, Place, Route } from '@/types';
 import { buildRouteIndex, computeProgress, fastestIndex, pickRerouteIndex, projectOnRoute, type RouteIndex, type RouteProgress } from '@/utils/routeProgress';
 
 const computeAlongSafe = (index: RouteIndex, p: Coordinates, hint?: number) => projectOnRoute(index, p, hint).along;
-import { setNavigatingPresence } from '@/lib/activity';
+import { countNavigation, setNavigatingPresence } from '@/lib/activity';
 import { useLocation } from './LocationContext';
 import { useServiceStatus } from './ServiceStatusContext';
 
@@ -310,6 +310,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
     setProgress(p);
 
     if (p.arrived) {
+      countNavigation('arrive', destination?.coordinates);
       finishTrip(true);
       setStatus('arrived');
       return;
@@ -391,6 +392,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
   const startNavigation = useCallback(() => {
     if (!selectedRoute || !destination) return;
     if (!startedAtRef.current) {
+      countNavigation('start', destination.coordinates);
       startedAtRef.current = new Date().toISOString();
       traceRef.current = [];
       if (originRef.current) recordPoint(originRef.current, 0);

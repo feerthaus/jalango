@@ -51,3 +51,31 @@ export async function fetchPresence(): Promise<Presence> {
   if (error) throw new Error(error.message);
   return data as Presence;
 }
+
+/** Admin "Navigasi": anonymous daily counts and destination states (3+ only). */
+export interface NavDay {
+  day: string;
+  starts: number;
+  arrivals: number;
+  saved_trips: number;
+}
+export interface NavState {
+  state: string;
+  starts: number;
+  arrivals: number;
+}
+export interface NavStats {
+  daily: NavDay[];
+  states: NavState[];
+  starts_30d: number;
+  arrivals_30d: number;
+}
+
+export async function fetchNavStats(): Promise<NavStats> {
+  if (!supabase) throw new Error('Not connected.');
+  const { data, error } = await supabase.rpc('admin_nav_stats');
+  if (error) throw new Error(error.message);
+  const s = data as NavStats | null;
+  if (!s || !Array.isArray(s.daily)) throw new Error('Statistik navigasi tidak dapat dibaca.');
+  return s;
+}
