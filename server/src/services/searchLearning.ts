@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../lib/supabaseAdmin.js';
 import { rewriteQuery } from './aiSearch.js';
 import type { Coordinates, Place } from '../types.js';
 import { compactName, mergePlaces, nameHasAllTokens, searchPlaces } from './mapbox.js';
+import { searchListings } from './listingSearch.js';
 import { POI_GRACE_MS, searchPois, settleWithin, withPois } from './poiSearch.js';
 
 /**
@@ -128,12 +129,14 @@ export async function smartSearch(q: string, near: Coordinates | undefined, limi
   const redirects = learned.redirects.filter((r) => coversKeyword(r.keywords, q)).slice(0, 2);
   // JalanGo POIs start together with Mapbox; once Mapbox has answered they get a short grace, never longer
   const poisCall = searchPois(q, near, limit);
+  const listingsCall = searchListings(q, near, limit);
   const [results, ...followed] = await Promise.all([searchPlaces(q, near, limit, learned.synonyms), ...redirects.map((r) => followRedirect(r, near))]);
-  const pois = await settleWithin(poisCall, POI_GRACE_MS);
+  const [pois, listings] = await Promise.all([settleWithin(poisCall, POI_GRACE_MS), settleWithin(listingsCall, POI_GRACE_MS)]);
   const pinned = followed.filter((p): p is Place => p !== null).map((p) => ({ ...p, pinned: true }));
   // JalanGo's own POIs (OpenStreetMap, POI-3) next to Mapbox, without duplicates
   const poi = withPois(pois, q);
-  const merged = mergePlaces(mergePlaces([...pinned, ...places], poi.first, limit), [...results, ...poi.after], limit);
+  // Businesses registered with JalanGo (checked by an admin) come right after admin picks
+  const merged = mergePlaces(mergePlaces([...pinned, ...places, ...listings], poi.first, limit), [...results, ...poi.after], limit);
   if (merged.length > 0) return { places: merged };
   if (opts.ai) {
     for (const alt of await rewriteQuery(q)) {

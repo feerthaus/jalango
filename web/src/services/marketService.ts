@@ -69,6 +69,22 @@ export async function fetchPublicListings(kind?: OperatorKind): Promise<PublicLi
   return attach((data ?? []) as Listing[]);
 }
 
+/** Just enough to pin a business on the map (live listings of approved businesses; RLS returns only those). */
+export interface BusinessPin {
+  id: string;
+  kind: 'homestay' | 'car_rental' | 'food';
+  title: string;
+  area_label: string;
+  latitude: number;
+  longitude: number;
+}
+
+export async function fetchBusinessPins(): Promise<BusinessPin[]> {
+  const { data, error } = await client().from('listings').select('id,kind,title,area_label,latitude,longitude').eq('status', 'live').limit(1000);
+  if (error) throw toReportError(error);
+  return ((data ?? []) as BusinessPin[]).map((p) => ({ ...p, latitude: Number(p.latitude), longitude: Number(p.longitude) }));
+}
+
 export async function fetchPublicListing(id: string): Promise<PublicListing | null> {
   const { data, error } = await client()
     .from('listings')

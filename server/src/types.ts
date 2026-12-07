@@ -29,6 +29,8 @@ export interface Place {
   pinned?: boolean;
   /** JalanGo POI (OpenStreetMap) not yet confirmed by people nearby: shown as "Belum disahkan" */
   unverified?: boolean;
+  /** A business registered with JalanGo (live listing, checked by an admin): its listing page is /sewa/:listingId */
+  listingId?: string;
   /** Weekly opening periods when the provider has them (Mapbox Search Box metadata), HHMM local time */
   openHours?: OpenPeriod[];
 }

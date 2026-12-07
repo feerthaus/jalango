@@ -1,4 +1,4 @@
-import { Check, CornerUpRight, Heart, ListPlus, Share2, Star, ThumbsUp, TriangleAlert, Users, X } from 'lucide-react';
+import { Check, CornerUpRight, Store, Heart, ListPlus, Share2, Star, ThumbsUp, TriangleAlert, Users, X } from 'lucide-react';
 import { AddAccidentSheet } from '@/components/accidents/AddAccidentSheet';
 import { RecommendPlaceSheet } from '@/components/community/RecommendPlaceSheet';
 import { FlagButton } from '@/components/moderation/FlagButton';
@@ -10,6 +10,7 @@ import { useRouting } from '@/contexts/RoutingContext';
 import { useConvoy } from '@/contexts/ConvoyContext';
 import { useItinerary } from '@/contexts/ItineraryContext';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { placeUrl } from '@/utils/placeLink';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { Button } from '@/components/ui/Button';
@@ -130,6 +131,14 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
           </Button>
         )}
       </div>
+      {place.listingId && (
+        <Link
+          to={`/sewa/${place.listingId}`}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-jade-500/10 px-3 py-2.5 text-sm font-semibold text-jade-800 hover:bg-jade-500/20 dark:text-jade-200"
+        >
+          <Store className="size-4" /> {t('Lihat bisnes: gambar, waktu buka, WhatsApp', 'View business: photos, hours, WhatsApp')}
+        </Link>
+      )}
       {poiIdOf(place.id) && <PoiCheck poiId={poiIdOf(place.id)!} unverified={place.unverified} at={place.coordinates} />}
       <Button variant="secondary" className="mt-2 w-full" onClick={() => !inItinerary && itinerary.add(place)} disabled={inItinerary} aria-pressed={inItinerary}>
         {inItinerary ? <Check className="size-4" /> : <ListPlus className="size-4" />} {inItinerary ? t('Dalam itinerari', 'In itinerary') : t('+ Itinerari', '+ Itinerary')}
