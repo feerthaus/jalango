@@ -435,6 +435,7 @@ Keputusan pemilik (30 Nov 2026): Safety & Alert System dikeluarkan daripada KIV.
   - Kamera AWAS dipaparkan sebagai maklumat sahaja dan tidak menaikkan tahap risiko. Kesesakan, polis dan SJR tidak dikira sebagai risiko keselamatan.
 - **Data:**
   - **Negeri yang dilalui:** laluan disampel setiap ~5 km, kemudian `stateAt` (dalam telefon, tanpa rangkaian).
+  - **Sempadan Sepang (Dis 2026, aduan pemilik):** amaran ribut Putrajaya dipaparkan di Jalan Labohan Dagang (Sepang, Selangor) kerana pekan terdekat dalam senarai `stateAt` ialah Putrajaya. Ditambah Salak Tinggi, KLIA, Dengkil, Cyberjaya (Selangor) dan satu titik Putrajaya lagi. Ujian dalam `malaysiaState.test.ts`.
   - **Laporan komuniti:** yang aktif dan belum tamat dalam kotak laluan (+1 km), dibaca daripada view awam `traffic_reports_public`. Ia dipadankan jika ≤50 m dari garis laluan.
   - **Rekod kemalangan:** view awam `accident_records_public`, kemudian kluster titik hitam (2 rekod atau lebih, ≤80 m dari laluan).
   - **Kamera:** fail statik OSM, ≤35 m dari laluan.

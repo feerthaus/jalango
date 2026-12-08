@@ -22,7 +22,9 @@ const TOWNS: [StateCode, number, number][] = [
   ['selangor', 3.07, 101.52], ['selangor', 3.04, 101.45], ['selangor', 3.11, 101.61], ['selangor', 3.32, 101.58], ['selangor', 2.99, 101.79], ['selangor', 3.34, 101.25], ['selangor', 2.69, 101.75],
   ['selangor', 2.81, 101.5], ['selangor', 3.56, 101.66], ['selangor', 3.68, 100.98], ['selangor', 3.15, 101.77], ['selangor', 3.05, 101.58], ['selangor', 3.02, 101.62], ['selangor', 3.25, 101.7], ['selangor', 2.93, 101.75], ['selangor', 3.22, 101.55],
   ['kl', 3.14, 101.69], ['kl', 3.08, 101.72], ['kl', 3.21, 101.64], ['kl', 3.19, 101.72], ['kl', 3.12, 101.66], ['kl', 3.1, 101.68],
-  ['putrajaya', 2.93, 101.69], ['putrajaya', 2.9, 101.67],
+  ['putrajaya', 2.93, 101.69], ['putrajaya', 2.9, 101.67], ['putrajaya', 2.96, 101.71],
+  // Sepang district, between Putrajaya and Nilai (Salak Tinggi, KLIA, Dengkil, Cyberjaya): without these it read as Putrajaya
+  ['selangor', 2.82, 101.73], ['selangor', 2.75, 101.71], ['selangor', 2.86, 101.68], ['selangor', 2.92, 101.64],
   ['ns', 2.73, 101.94], ['ns', 2.52, 101.8], ['ns', 2.74, 102.25], ['ns', 2.47, 102.23], ['ns', 2.81, 102.4], ['ns', 2.81, 101.8], ['ns', 2.91, 102.0], ['ns', 2.6, 101.97],
   ['melaka', 2.19, 102.25], ['melaka', 2.38, 102.21], ['melaka', 2.31, 102.43], ['melaka', 2.27, 102.12],
   ['johor', 1.49, 103.74], ['johor', 1.85, 102.93], ['johor', 2.04, 102.57], ['johor', 2.03, 103.32], ['johor', 2.51, 102.82], ['johor', 2.43, 103.84], ['johor', 1.73, 103.9], ['johor', 1.49, 103.39], ['johor', 1.66, 103.6], ['johor', 2.17, 102.85], ['johor', 1.44, 103.57], ['johor', 1.55, 104.2],
