@@ -82,7 +82,7 @@ export function CamerasProvider({ children }: { children: ReactNode }) {
     [onRoute, along, index, selectedRoute],
   );
 
-  // "Kamera AWAS 800 meter di depan, had laju 90."
+  // "Kamera AWAS, 800 meter, had 90." (kept short)
   useEffect(() => {
     if (status !== 'navigating') return;
     const next = ahead.find((c) => c.ahead > 0);
@@ -93,8 +93,8 @@ export function CamerasProvider({ children }: { children: ReactNode }) {
     vibrate([150, 80, 150]);
     if (!voiceOn) return;
     const d = spokenDistance(next.ahead, lang);
-    const lim = next.limit ? (lang === 'ms' ? `, had laju ${next.limit}` : `, speed limit ${next.limit}`) : '';
-    speak(lang === 'ms' ? `Kamera AWAS ${d} di depan${lim}.` : `Speed camera ${d} ahead${lim}.`, lang);
+    const lim = next.limit ? (lang === 'ms' ? `, had ${next.limit}` : `, limit ${next.limit}`) : '';
+    speak(lang === 'ms' ? `Kamera AWAS, ${d}${lim}.` : `Speed camera, ${d}${lim}.`, lang);
   }, [ahead, status, voiceOn, lang]);
 
   const value = useMemo(() => ({ ahead }), [ahead]);

@@ -20,7 +20,7 @@ describe('toll alerts', () => {
     const plaza = { type: 'booth' as const, name: 'Plaza Tol Sungai Besi', location: { lng: 0, lat: 0 } };
     expect(tollTip(plaza, 'rfid', 'ms')).toBe('Guna lorong RFID. Pastikan baki mencukupi.');
     expect(tollTip(plaza, null, 'ms')).toBe('Sediakan bayaran tol.');
-    expect(tollPhrase(plaza, 'tng', '1 kilometer', 'ms')).toBe("Plaza Tol Sungai Besi dalam 1 kilometer. Sediakan kad Touch 'n Go dan guna lorong TnG.");
+    expect(tollPhrase(plaza, 'tng', '1 kilometer', 'ms')).toBe("Plaza Tol Sungai Besi, 1 kilometer. Lorong Touch 'n Go.");
     expect(tollTip({ ...plaza, type: 'gantry' }, 'rfid', 'ms')).toMatch(/tanpa berhenti/);
   });
 });

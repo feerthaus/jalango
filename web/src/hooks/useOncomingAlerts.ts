@@ -103,7 +103,7 @@ export function useOncomingAlerts(): OncomingThreat | null {
     alerted.current.set(t.id, now);
     setThreat(t);
     vibrate([250, 100, 250]);
-    if (voiceOn) speak(lang === 'ms' ? 'Awas, kenderaan dari arah bertentangan. Jangan memotong.' : 'Caution, oncoming vehicle. Do not overtake.', lang, { interrupt: true });
+    if (voiceOn) speak(lang === 'ms' ? 'Kenderaan dari depan. Jangan potong.' : 'Oncoming vehicle. Do not overtake.', lang, { interrupt: true });
   }, [active, fix, cellKey, selectedRoute, progress, voiceOn, lang]);
 
   useEffect(() => {

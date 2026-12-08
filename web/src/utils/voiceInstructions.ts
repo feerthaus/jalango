@@ -39,12 +39,20 @@ export function turnAtSignal(step: RouteStep): boolean {
   return Boolean(modifier && modifier !== 'straight');
 }
 
+/**
+ * How much to say about where a maneuver goes:
+ *  full: road and signposted places (the screen)
+ *  road: the road, or the places only when the road has no name (spoken "near")
+ *  bare: just the action (spoken "far" and "now", where the road was already said or is on screen)
+ */
+export type ActionDetail = 'full' | 'road' | 'bare';
+
 /** What to do at a maneuver, in Malay (generated from the maneuver, not the provider's English text). */
-export function malayAction(step: RouteStep): string {
+export function malayAction(step: RouteStep, detail: ActionDetail = 'full'): string {
   const { type, modifier, exit } = step.maneuver;
   const side = modifier?.includes('left') ? 'kiri' : modifier?.includes('right') ? 'kanan' : null;
-  const name = road(step);
-  const toward = towards(step);
+  const name = detail === 'bare' ? null : road(step);
+  const toward = detail === 'bare' || (detail === 'road' && name) ? null : towards(step);
   const onto = (name ? ` ke ${name}` : '') + (toward ? ` menghala ${toward}` : '');
 
   if (type === 'arrive') return 'anda akan sampai ke destinasi';
@@ -57,7 +65,7 @@ export function malayAction(step: RouteStep): string {
   if (type === 'fork') return `di simpang, ikut sebelah ${side ?? 'kiri'}${onto}`;
   if (type === 'merge') return `masuk ke laluan${side ? ` sebelah ${side}` : ''}${onto}`;
   // "di lampu isyarat, belok kiri ke …": the easiest way to tell which junction
-  const at = turnAtSignal(step) ? 'di lampu isyarat, ' : '';
+  const at = detail !== 'bare' && turnAtSignal(step) ? 'di lampu isyarat, ' : '';
   switch (modifier) {
     case 'uturn':
       return `${at}buat pusingan U${onto}`;
@@ -75,38 +83,74 @@ export function malayAction(step: RouteStep): string {
   }
 }
 
-function englishAction(step: RouteStep): string {
-  const { type, exit } = step.maneuver;
+function englishAction(step: RouteStep, detail: ActionDetail = 'full'): string {
+  const { type, modifier, exit } = step.maneuver;
   if (type === 'arrive') return 'you will arrive at your destination';
+  if (detail === 'bare') return englishBare(step);
   if ((type === 'roundabout' || type === 'rotary') && exit) {
     const name = road(step);
     return `at the roundabout, take the ${ORDINAL_EN[exit - 1] ?? `exit ${exit}`} exit${name ? ` onto ${name}` : ''}`;
   }
   // Provider text is already good English ("Turn right onto Jalan Ampang")
-  const t = step.instruction.replace(/\.$/, '');
-  const text = t ? t.charAt(0).toLowerCase() + t.slice(1) : 'continue';
+  let t = step.instruction.replace(/\.$/, '');
+  // Spoken: the road is enough, drop the signposted places after it
+  if (detail === 'road' && step.roadName) t = t.replace(/,?\s+towards?\s+.*$/i, '') || t;
+  const text = t ? t.charAt(0).toLowerCase() + t.slice(1) : modifier ? englishBare(step) : 'continue';
   return turnAtSignal(step) ? `at the traffic lights, ${text}` : text;
 }
 
+/** Just the action, no road: "turn left", "take the second exit". */
+function englishBare(step: RouteStep): string {
+  const { type, modifier, exit } = step.maneuver;
+  const side = modifier?.includes('left') ? 'left' : modifier?.includes('right') ? 'right' : null;
+  if (type === 'roundabout' || type === 'rotary' || type === 'roundabout turn') {
+    return exit ? `at the roundabout, take the ${ORDINAL_EN[exit - 1] ?? `exit ${exit}`} exit` : 'enter the roundabout';
+  }
+  if (type === 'off ramp') return `take the exit${side ? ` on the ${side}` : ''}`;
+  if (type === 'on ramp') return `take the ramp${side ? ` on the ${side}` : ''}`;
+  if (type === 'fork') return `keep ${side ?? 'left'}`;
+  if (type === 'merge') return 'merge';
+  switch (modifier) {
+    case 'uturn':
+      return 'make a U-turn';
+    case 'sharp left':
+    case 'sharp right':
+      return `turn sharp ${side}`;
+    case 'slight left':
+    case 'slight right':
+      return `bear ${side}`;
+    case 'left':
+    case 'right':
+      return `turn ${side}`;
+    default:
+      return 'continue straight';
+  }
+}
+
 /**
- * The sentence to speak for the upcoming maneuver.
- *  far / near: "Dalam 300 meter, belok kanan ke Jalan Ampang"
- *  now:        "Belok kanan ke Jalan Ampang"
+ * The sentence to speak for the upcoming maneuver, kept short (drivers said the
+ * voice talked too much): the road is named once, at "near".
+ *  far:  "Dalam 2 kilometer, belok kanan"
+ *  near: "Dalam 300 meter, belok kanan ke Jalan Ampang"
+ *  now:  "Belok kanan"
  */
 export function maneuverPhrase(step: RouteStep, distanceM: number, lang: VoiceLang, stage: VoiceStage): string {
-  const action = lang === 'ms' ? malayAction(step) : englishAction(step);
-  if (stage === 'now' || step.maneuver.type === 'arrive' && distanceM < 60) {
-    if (step.maneuver.type === 'arrive') return lang === 'ms' ? 'Anda telah sampai ke destinasi' : 'You have arrived at your destination';
-    return capitalise(action);
+  const ms = lang === 'ms';
+  if (step.maneuver.type === 'arrive') {
+    if (stage === 'now' || distanceM < 60) return ms ? 'Anda telah sampai' : 'You have arrived';
+    return ms ? `Destinasi dalam ${spokenDistance(distanceM, lang)}` : `Destination in ${spokenDistance(distanceM, lang)}`;
   }
+  const detail: ActionDetail = stage === 'near' ? 'road' : 'bare';
+  const action = ms ? malayAction(step, detail) : englishAction(step, detail);
+  if (stage === 'now') return capitalise(action);
   const d = spokenDistance(distanceM, lang);
-  return lang === 'ms' ? `Dalam ${d}, ${action}` : `In ${d}, ${action}`;
+  return ms ? `Dalam ${d}, ${action}` : `In ${d}, ${action}`;
 }
 
 export const PHRASES = {
   start: { ms: 'Memulakan navigasi.', en: 'Starting navigation.' },
-  reroute: { ms: 'Mengira semula laluan.', en: 'Recalculating route.' },
-  arrived: { ms: 'Anda telah sampai ke destinasi.', en: 'You have arrived at your destination.' },
+  reroute: { ms: 'Mengira semula laluan.', en: 'Recalculating.' },
+  arrived: { ms: 'Anda telah sampai.', en: 'You have arrived.' },
 } as const;
 
 /** Distances at which to announce, scaled up at highway speed. */

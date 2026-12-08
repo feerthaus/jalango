@@ -64,10 +64,7 @@ export function hotspotsOnRoute(index: RouteIndex, spots: Hotspot[], maxOffset =
     .sort((a, b) => a.along - b.along);
 }
 
-/** What to say: "Awas, kawasan kerap kemalangan di hadapan. 6 kemalangan direkodkan." */
-export function hotspotPhrase(spot: Hotspot, lang: 'ms' | 'en'): string {
-  const fatal = spot.fatal > 0 ? (lang === 'ms' ? `, ${spot.fatal} maut` : `, ${spot.fatal} fatal`) : '';
-  return lang === 'ms'
-    ? `Awas, kawasan kerap kemalangan di hadapan. ${spot.count} kemalangan direkodkan${fatal}. Pandu berhati-hati.`
-    : `Caution, accident black spot ahead. ${spot.count} crashes recorded${fatal}. Drive carefully.`;
+/** What to say, kept short: "Awas, kawasan kemalangan di hadapan." (the counts are on the banner). */
+export function hotspotPhrase(_spot: Hotspot, lang: 'ms' | 'en'): string {
+  return lang === 'ms' ? 'Awas, kawasan kemalangan di hadapan.' : 'Caution, accident black spot ahead.';
 }

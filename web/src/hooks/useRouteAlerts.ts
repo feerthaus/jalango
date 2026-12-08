@@ -58,7 +58,7 @@ export function useRouteAlerts(): RouteAlertsState {
     if (voiceOn) {
       const d = spokenDistance(next.distance, lang);
       const what = reportTitle(next.report, lang).replace(' · ', ', ');
-      speak(lang === 'ms' ? `Awas, ${what.toLowerCase()}, dilaporkan dalam ${d} di hadapan` : `${what} reported ahead, in ${d}`, lang);
+      speak(lang === 'ms' ? `${what}, ${d} di hadapan.` : `${what}, ${d} ahead.`, lang);
     }
   }, [next, voiceOn, lang]);
 
