@@ -26,6 +26,7 @@ import { StopMarker } from '@/components/along/StopMarker';
 import { AlongMarkers } from '@/components/along/AlongMarkers';
 import { CameraMarkers } from './CameraMarkers';
 import { useDropPin } from '@/hooks/useDropPin';
+import { freeDriveBearing } from '@/utils/freeDrive';
 import { useT } from '@/lib/i18n';
 
 if (env.mapboxToken) mapboxgl.accessToken = env.mapboxToken;
@@ -138,7 +139,11 @@ export function MapView() {
       return;
     }
     // NavigationCamera owns the camera while driving
-    if (following && !navigating) map.easeTo({ center, duration: 600 });
+    if (!following || navigating) return;
+    // Driving without a route: turn the map so the car points up the road
+    const bearing = freeDriveBearing(fix.speed, fix.heading);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    map.easeTo(bearing === null ? { center, duration: 600 } : { center, bearing, duration: reduceMotion ? 0 : 900, easing: (t) => t });
   }, [map, fix, following, selectedPlace, setFollowing, navigating]);
 
   // Tiles recover on their own once connectivity returns
