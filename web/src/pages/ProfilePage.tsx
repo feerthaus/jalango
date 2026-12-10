@@ -22,6 +22,7 @@ import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { ShareAppCard } from '@/components/share/ShareAppCard';
 import { SupportCard } from '@/components/support/SupportCard';
 import { Logo } from '@/components/layout/BottomNav';
+import { ReporterImpactCard } from '@/components/reports/ReporterImpactCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { PagePanel } from '@/components/ui/PagePanel';
@@ -67,6 +68,7 @@ export function ProfilePage() {
   return (
     <PagePanel title={t('Profil', 'Profile')}>
       <AccountCard favourites={favourites.length} recents={recents.length} />
+      <ReporterImpactCard className="mt-3" />
       <SavedLink />
       <AdminCard />
       <MyAreasCard />

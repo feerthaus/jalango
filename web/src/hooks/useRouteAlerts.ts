@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useReports } from '@/contexts/ReportsContext';
 import { useRouting } from '@/contexts/RoutingContext';
 import { reportTitle } from '@/lib/reportTypes';
+import { countReportAlert } from '@/lib/reporterImpact';
 import type { TrafficReport } from '@/types';
 import { justPassed, reportsOnRoute, upcomingAlerts, type UpcomingAlert } from '@/utils/routeAlerts';
 import { buildRouteIndex } from '@/utils/routeProgress';
@@ -55,6 +56,8 @@ export function useRouteAlerts(): RouteAlertsState {
     if (!next || next.distance > ANNOUNCE_AT_M || announced.current.has(next.report.id)) return;
     announced.current.add(next.report.id);
     vibrate([180, 80, 180]);
+    // +1 "drivers warned" for the reporter (once per report per trip; never your own)
+    if (!next.report.is_mine) countReportAlert(next.report.id);
     if (voiceOn) {
       const d = spokenDistance(next.distance, lang);
       const what = reportTitle(next.report, lang).replace(' · ', ', ');
