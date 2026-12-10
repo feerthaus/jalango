@@ -1084,3 +1084,12 @@ Keputusan pemilik: mula dengan **JalanGo Local Discovery** (direktori bisnes per
 - **Migrasi `20261226000000_local_discovery.sql`:** kekangan `kind` (operators, listings) diluaskan dengan `'shop'` (drop + add seperti migrasi kedai makan; tiada data diubah), trigger `check_shop_listing`, lajur `listings.poi_id`, jadual `listing_reach`, fungsi `log_listing_reach`, `my_listing_reach`, `admin_listing_claim`.
 - Halaman Privasi dan Terma (BM/EN) dikemas kini.
 - **Pembaikan kecil:** `server/src/services/listingSearch.ts` diformat semula ke gaya repo (petikan tunggal).
+
+## Ringkasan mingguan peniaga & bahasa poster (10 Dis 2026)
+
+- **"Minggu ini" di Bisnes saya** (bisnes yang diluluskan): 7 hari lepas berbanding 7 hari sebelumnya, dijumlahkan untuk semua listing bisnes itu: muncul dalam carian, pin peta ditekan, halaman dibuka, WhatsApp, panggilan, minta arah. Setiap angka ada anak panah naik/turun dan peratus (atau "baru" jika minggu lepas kosong).
+  - Ayat ringkas: "Bisnes anda dilihat X kali dan Y orang menghubungi atau minta arah."
+  - Jika dua minggu kosong: tip untuk melengkapkan listing (gambar, waktu buka, servis) dan berkongsi pautan.
+  - Tiada data baharu dikumpul: guna kiraan sedia ada (`listing_events`, `listing_reach`), sekali sehari bagi setiap telefon.
+  - **Migrasi `20261228000000_business_week.sql`:** fungsi `my_business_week(p_operator)` (authenticated sahaja; hanya listing milik pemanggil). Tambahan sahaja.
+- **Bahasa ikut poster QR** (`/business`): `utm_campaign` berakhir `_en` → paparan Inggeris; `_zh` → Inggeris + sambutan ringkas dalam bahasa Cina di atas borang. `?lang=ms|en|zh` juga diterima. Hanya digunakan jika pelawat belum pernah memilih bahasa sendiri (`web/src/lib/landingLang.ts`).

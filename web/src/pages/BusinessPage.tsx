@@ -6,6 +6,9 @@ import { AuthForm } from '@/components/auth/AuthForm';
 import { Button } from '@/components/ui/Button';
 import { PagePanel } from '@/components/ui/PagePanel';
 import { MyListings } from '@/components/business/MyListings';
+import { WeeklySummary } from '@/components/business/WeeklySummary';
+import { langChosen, useVoiceLang } from '@/hooks/useVoiceAlerts';
+import { landingLang, ZH_WELCOME } from '@/lib/landingLang';
 import { useAuth } from '@/contexts/AuthContext';
 import { normalizePhone } from '@/lib/driverProfile';
 import { cn } from '@/lib/cn';
@@ -34,6 +37,12 @@ const fmtDate = (iso: string | null) => (iso ? new Date(`${iso.slice(0, 10)}T00:
 /** Marketplace phase 0: register a business (homestay or licensed car rental) for review. */
 export function BusinessPage() {
   const [t] = useT();
+  // English / Chinese poster QR: land in English unless the visitor already picked a language
+  const [, setLang] = useVoiceLang();
+  const [landing] = useState(() => landingLang(window.location.search));
+  useEffect(() => {
+    if (landing.lang && !langChosen()) setLang(landing.lang);
+  }, [landing, setLang]);
   usePageMeta({ title: t(PAGE_TEXT.business.title), description: t(PAGE_TEXT.business.description), canonicalPath: '/business' });
   const { user, loading } = useAuth();
   // One account can run several businesses (e.g. car rental + food stall); ?b=<id> picks one, ?b=new adds one
@@ -63,7 +72,13 @@ export function BusinessPage() {
   const setDocs = (d: OperatorDocument[]) => setItems((xs) => xs.map((x) => (x.operator.id === operator?.id ? { ...x, docs: d } : x)));
 
   return (
-    <PagePanel title={t('Bisnes saya', 'My business')} subtitle={t('Senaraikan homestay, kereta sewa atau kedai makan anda di JalanGo', 'List your homestay, rental car or food business on JalanGo')}>
+    <PagePanel title={t('Bisnes saya', 'My business')} subtitle={t('Senaraikan homestay, kereta sewa, kedai makan atau kedai & servis anda di JalanGo', 'List your homestay, rental car, food business or shop on JalanGo')}>
+      {landing.zh && (
+        <div lang="zh-Hans" className="mb-3 rounded-2xl bg-jade-500/10 p-3 text-sm ring-1 ring-jade-500/30">
+          <p className="font-bold">{ZH_WELCOME.title}</p>
+          <p className="mt-1 text-ink-700 dark:text-ink-200">{ZH_WELCOME.body}</p>
+        </div>
+      )}
       {loading || (user && !loaded) ? (
         <Loader2 className="mx-auto mt-6 size-6 animate-spin text-ink-400" />
       ) : !user ? (
@@ -91,6 +106,7 @@ export function BusinessPage() {
           )}
           {operator ? <StatusCard operator={operator} docs={docs} /> : <Intro />}
           <ClaimNote />
+          {operator?.status === 'approved' && <WeeklySummary operatorId={operator.id} />}
           {operator?.status === 'approved' && <MyListings operator={operator} />}
           <DetailsForm key={operator?.id ?? 'new'} userId={user.id} operator={operator} onSaved={(o) => setOperator(o)} />
           {operator && <Documents key={operator.id} userId={user.id} operator={operator} docs={docs} onChange={setDocs} />}
