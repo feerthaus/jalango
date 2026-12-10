@@ -7,6 +7,7 @@ import { confirmedAccidents, pickAvoidPoints, pickClearRoute, tripBounds, type A
 import { clearActiveTrace, clearTrip, loadActiveTrace, loadTrip, loadTripRoute, saveActiveTrace, saveTrip, saveTripRoute } from '@/services/tripStore';
 import type { CommunityRoute, Shortcut } from '@/types';
 import { haversineMeters } from '@/utils/geo';
+import { isOffRoute } from '@/utils/offRoute';
 import { speak, useVoiceAlerts, useVoiceLang } from '@/hooks/useVoiceAlerts';
 import { pathLength, roundPath, sampleWaypoints, simplify, thinTrace } from '@/utils/trace';
 import { useTrips } from './TripsContext';
@@ -79,13 +80,13 @@ interface RoutingValue {
 
 const RoutingContext = createContext<RoutingValue | null>(null);
 
-const OFF_ROUTE_METERS = 60;
-const OFF_ROUTE_FIXES = 3;
+/** consecutive off-route fixes before rerouting (~2 s; was 3 with a 60 m limit, too slow at small junctions) */
+const OFF_ROUTE_FIXES = 2;
 const DEMO_RETRY_MS = 20_000;
 const POOR_ACCURACY_M = 75;
 /** a fix after this long without GPS may be a jump, not a real position change */
 const GPS_GAP_MS = 15_000;
-const REROUTE_COOLDOWN_MS = 15_000;
+const REROUTE_COOLDOWN_MS = 10_000;
 
 const PREFS_KEY = 'jalango:route-prefs';
 interface RoutePrefs {
@@ -189,7 +190,8 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
               avoid: pickAvoidPoints(r, origin, destination.coordinates),
               accidents: confirmedAccidents(r),
             })),
-            new Promise<Nearby>((resolve) => setTimeout(() => resolve(none), 1500)),
+            // a reroute shouldn't wait long: the driver is already on the wrong road
+            new Promise<Nearby>((resolve) => setTimeout(() => resolve(none), isReroute ? 700 : 1500)),
           ]).catch(() => none);
     const dest = destination;
     let accidents: Coordinates[] = [];
@@ -350,8 +352,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
       offRouteCount.current = 0;
       return;
     }
-    const tolerance = Math.max(OFF_ROUTE_METERS, fix.accuracy * 1.5);
-    offRouteCount.current = p.offset > tolerance ? offRouteCount.current + 1 : 0;
+    offRouteCount.current = isOffRoute(indexRef.current, p, fix) ? offRouteCount.current + 1 : 0;
     if (offRouteCount.current >= OFF_ROUTE_FIXES && Date.now() - lastReroute.current > REROUTE_COOLDOWN_MS) {
       offRouteCount.current = 0;
       lastReroute.current = Date.now();
