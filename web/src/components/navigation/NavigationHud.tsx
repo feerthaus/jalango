@@ -19,6 +19,7 @@ import { useVoiceGuidance } from '@/hooks/useVoiceGuidance';
 import { ResumeToast } from './ResumeToast';
 import { TripSheet } from './TripSheet';
 import { ShareAfterTrip } from '@/components/share/ShareAfterTrip';
+import { ReporterThanks } from '@/components/reports/ReporterImpactCard';
 import { RouteAlerts } from './RouteAlerts';
 import { OncomingBanner } from './OncomingBanner';
 import { useOncomingAlerts } from '@/hooks/useOncomingAlerts';
@@ -74,6 +75,7 @@ export function NavigationHud() {
           </span>
           <h2 className="text-xl font-bold">{lang === 'ms' ? 'Anda telah sampai' : 'You’ve arrived'}</h2>
           <p className="mt-1 text-sm text-ink-500 dark:text-ink-300">{destination.name}</p>
+          <ReporterThanks />
           {finishedTrip && (
             <div className="mt-4 border-t border-ink-100 pt-4 dark:border-ink-800">
               <p className="mb-2 text-sm font-semibold">{lang === 'ms' ? 'Bagaimana perjalanan ini?' : 'How was this trip?'}</p>
