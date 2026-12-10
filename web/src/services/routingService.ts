@@ -6,8 +6,8 @@ export interface RoutesResponse {
   routes: Route[];
   mode: 'live' | 'demo';
   notice?: string;
-  /** impassable floods the routes go around (0 when none, or the router couldn't avoid them) */
-  avoidedFloods?: number;
+  /** how many of the `avoid` points the routes go around (all or none: 0 when the router couldn't avoid them) */
+  avoided?: number;
 }
 
 /**
@@ -39,7 +39,7 @@ export async function fetchRoutes(
       opts.signal,
     );
     if (routes.length === 0) throw new ApiError(422, 'no_route', opts.walking ? 'No walking route found' : 'No driving route found');
-    return { routes, mode: 'live', avoidedFloods: avoided ?? 0 };
+    return { routes, mode: 'live', avoided: avoided ?? 0 };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     if (err instanceof ApiError && err.code === 'no_route') throw err;

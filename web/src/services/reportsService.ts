@@ -59,20 +59,19 @@ export interface Bounds {
   maxLng: number;
 }
 
-/** Floods reported as impassable in an area (routes go around them). */
-export async function fetchImpassableFloods(bounds: Bounds, signal?: AbortSignal): Promise<TrafficReport[]> {
+/** Floods, road closures and accidents in an area: the reports that can change the route (see utils/floodAvoid). */
+export async function fetchRouteChangingReports(bounds: Bounds, signal?: AbortSignal): Promise<TrafficReport[]> {
   let q = client()
     .from(VIEW)
     .select(COLUMNS)
     .eq('status', 'active')
-    .eq('report_type', 'flood')
-    .eq('flood_passable', false)
+    .in('report_type', ['flood', 'road_closure', 'accident'])
     .gt('expires_at', new Date().toISOString())
     .gte('latitude', bounds.minLat)
     .lte('latitude', bounds.maxLat)
     .gte('longitude', bounds.minLng)
     .lte('longitude', bounds.maxLng)
-    .limit(100);
+    .limit(300);
   if (signal) q = q.abortSignal(signal);
   const { data, error } = await q;
   if (error) throw toReportError(error);

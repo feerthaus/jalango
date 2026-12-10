@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useProbeConsent } from '@/hooks/useProbeConsent';
 import { ProbeCollector } from '@/services/probeService';
 import { fetchRoutes } from '@/services/routingService';
-import { fetchImpassableFloods } from '@/services/reportsService';
-import { pickAvoidPoints, tripBounds } from '@/utils/floodAvoid';
+import { fetchRouteChangingReports } from '@/services/reportsService';
+import { confirmedAccidents, pickAvoidPoints, pickClearRoute, tripBounds, type AvoidPoint } from '@/utils/floodAvoid';
 import { clearActiveTrace, clearTrip, loadActiveTrace, loadTrip, loadTripRoute, saveActiveTrace, saveTrip, saveTripRoute } from '@/services/tripStore';
 import type { CommunityRoute, Shortcut } from '@/types';
 import { haversineMeters } from '@/utils/geo';
@@ -11,12 +11,21 @@ import { speak, useVoiceAlerts, useVoiceLang } from '@/hooks/useVoiceAlerts';
 import { pathLength, roundPath, sampleWaypoints, simplify, thinTrace } from '@/utils/trace';
 import { useTrips } from './TripsContext';
 import type { Coordinates, Place, Route } from '@/types';
-import { buildRouteIndex, computeProgress, fastestIndex, pickRerouteIndex, projectOnRoute, type RouteIndex, type RouteProgress } from '@/utils/routeProgress';
+import { buildRouteIndex, computeProgress, pickRerouteIndex, projectOnRoute, type RouteIndex, type RouteProgress } from '@/utils/routeProgress';
 
 const computeAlongSafe = (index: RouteIndex, p: Coordinates, hint?: number) => projectOnRoute(index, p, hint).along;
 import { countNavigation, setNavigatingPresence } from '@/lib/activity';
 import { useLocation } from './LocationContext';
 import { useServiceStatus } from './ServiceStatusContext';
+
+export interface AvoidedReports {
+  floods: number;
+  closures: number;
+  /** confirmed accidents the route at `clearIndex` misses (the one we opened on instead of the fastest) */
+  accidents: number;
+  clearIndex: number;
+}
+const NONE_AVOIDED: AvoidedReports = { floods: 0, closures: 0, accidents: 0, clearIndex: 0 };
 
 export type RoutingStatus = 'idle' | 'needs-location' | 'loading' | 'ready' | 'error' | 'navigating' | 'arrived';
 
@@ -28,8 +37,8 @@ interface RoutingValue {
   selectedRoute: Route | null;
   mode: 'live' | 'demo' | null;
   notice: string | null;
-  /** impassable floods the current routes go around */
-  avoidedFloods: number;
+  /** community reports the current route goes around: impassable floods, road closures, confirmed accidents */
+  avoided: AvoidedReports;
   error: string | null;
   avoidTolls: boolean;
   /** keep off highways (expressways), remembered like avoidTolls */
@@ -111,7 +120,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [mode, setMode] = useState<'live' | 'demo' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [avoidedFloods, setAvoidedFloods] = useState(0);
+  const [avoided, setAvoided] = useState<AvoidedReports>(NONE_AVOIDED);
   const [error, setError] = useState<string | null>(null);
   // Avoid tolls / highways are remembered on this phone for the next trips
   const [avoidTolls, setAvoidTollsState] = useState(() => loadRoutePrefs().avoidTolls);
@@ -169,31 +178,41 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
     else setStatus('loading');
     setError(null);
 
-    // Floods reported impassable between here and there: route around them (best effort, ≤1.5 s)
-    const floods: Promise<Coordinates[]> =
+    // Impassable floods, road closures and confirmed accidents between here and there (best effort, ≤1.5 s)
+    type Nearby = { avoid: AvoidPoint[]; accidents: Coordinates[] };
+    const none: Nearby = { avoid: [], accidents: [] };
+    const nearby: Promise<Nearby> =
       walkingRef.current || searchMode === 'demo'
-        ? Promise.resolve([])
+        ? Promise.resolve(none)
         : Promise.race([
-            fetchImpassableFloods(tripBounds(origin, destination.coordinates), controller.signal).then((r) => pickAvoidPoints(r, origin, destination.coordinates)),
-            new Promise<Coordinates[]>((resolve) => setTimeout(() => resolve([]), 1500)),
-          ]).catch(() => []);
+            fetchRouteChangingReports(tripBounds(origin, destination.coordinates), controller.signal).then((r) => ({
+              avoid: pickAvoidPoints(r, origin, destination.coordinates),
+              accidents: confirmedAccidents(r),
+            })),
+            new Promise<Nearby>((resolve) => setTimeout(() => resolve(none), 1500)),
+          ]).catch(() => none);
+    const dest = destination;
+    let accidents: Coordinates[] = [];
+    let sent: AvoidPoint[] = [];
 
-    floods
-      .then((avoid) =>
-        fetchRoutes(origin, destination.coordinates, {
+    nearby
+      .then(({ avoid, accidents: a }) => {
+        accidents = a;
+        sent = avoid;
+        return fetchRoutes(origin, dest.coordinates, {
           // Still checking the server (e.g. right after the app reopens)? Try live anyway —
           // fetchRoutes falls back to the straight-line preview if it really is down.
           live: searchMode !== 'demo',
           avoidTolls,
           avoidMotorways,
           walking: walkingRef.current,
-          destinationName: destination.name,
+          destinationName: dest.name,
           via: viaRef.current,
           heading: headingRef.current,
           avoid,
           signal: controller.signal,
-        }),
-      )
+        });
+      })
       .then((res) => {
         // Cancelled (back / end / new destination) while it was on its way: drop it
         if (controller.signal.aborted) return;
@@ -212,11 +231,19 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
         // Progress belongs to the old route (its step index may not exist on the new one)
         setProgress(null);
         // After a reroute, don't follow a route that starts with a U-turn if an alternative doesn't
-        // Open on the quickest option (Mapbox's first route is not always the fastest)
-        setSelectedIndex(isReroute ? pickRerouteIndex(res.routes) : fastestIndex(res.routes));
+        // Open on the quickest option (Mapbox's first route is not always the fastest),
+        // unless it drives into a confirmed accident and a clear one is barely slower
+        const clear = isReroute ? { index: pickRerouteIndex(res.routes), avoided: 0 } : pickClearRoute(res.routes, accidents);
+        setSelectedIndex(clear.index);
         setMode(res.mode);
         setNotice(res.notice ?? null);
-        setAvoidedFloods(res.avoidedFloods ?? 0);
+        const all = (res.avoided ?? 0) > 0;
+        setAvoided({
+          floods: all ? sent.filter((p) => p.kind === 'flood').length : 0,
+          closures: all ? sent.filter((p) => p.kind === 'closure').length : 0,
+          accidents: clear.avoided,
+          clearIndex: clear.index,
+        });
         segmentHint.current = undefined;
         if (!isReroute) setStatus('ready');
       })
@@ -631,7 +658,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
       selectedRoute,
       mode,
       notice,
-      avoidedFloods,
+      avoided,
       error,
       avoidTolls,
       avoidMotorways,
@@ -660,7 +687,7 @@ export function RoutingProvider({ children }: { children: ReactNode }) {
       clearShortcut,
       finishedTripId,
     }),
-    [status, destination, routes, selectedIndex, selectedRoute, mode, notice, avoidedFloods, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, progress, rerouting, resumedTo, planRoute, navigateTo, request, setAvoidTolls, startNavigation, endNavigation, clearRoute, shortcut, shortcutTitle, applyShortcut, applyCommunityRoute, followPath, clearShortcut, stop, addStop, clearStop, finishedTripId],
+    [status, destination, routes, selectedIndex, selectedRoute, mode, notice, avoided, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, progress, rerouting, resumedTo, planRoute, navigateTo, request, setAvoidTolls, startNavigation, endNavigation, clearRoute, shortcut, shortcutTitle, applyShortcut, applyCommunityRoute, followPath, clearShortcut, stop, addStop, clearStop, finishedTripId],
   );
 
   return <RoutingContext.Provider value={value}>{children}</RoutingContext.Provider>;

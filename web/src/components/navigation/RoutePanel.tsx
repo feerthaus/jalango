@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, BadgeCheck, Car, ChevronDown, ChevronUp, Coins, Footprints, Megaphone, Waves, Gauge, LocateFixed, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, TrainFront, Utensils } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BadgeCheck, Car, Construction, ChevronDown, ChevronUp, Coins, Footprints, Megaphone, Waves, Gauge, LocateFixed, Navigation, RefreshCw, Route as RouteIcon, ShieldCheck, TrainFront, Utensils } from 'lucide-react';
 import { useMyVehicle } from '@/lib/vehicle';
 import { compareToFastest, tollEstimate } from '@/utils/tripCost';
 import { useWeatherWarnings } from '@/hooks/useWeatherWarnings';
@@ -46,7 +46,7 @@ export function RoutePanel() {
   };
   const verifiedFood = useVerifiedFoodOnRoute();
   const { setCategory: setAlongCategory } = useAlong();
-  const { status, destination, routes, selectedIndex, selectRoute, mode, notice, avoidedFloods, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, setAvoidTolls, startNavigation, clearRoute, retry } = useRouting();
+  const { status, destination, routes, selectedIndex, selectRoute, mode, notice, avoided, error, avoidTolls, avoidMotorways, setAvoidMotorways, walking, setAvoidTolls, startNavigation, clearRoute, retry } = useRouting();
   const { fix } = useLocation();
   const weather = useWeatherWarnings();
   // Route risk summary for the selected driving route (before Start)
@@ -183,10 +183,22 @@ export function RoutePanel() {
               </div>
             )}
             <RouteRiskCard className="mb-2" state={routeRisk} />
-            {avoidedFloods > 0 && (
+            {avoided.floods > 0 && (
               <p className="mb-2 flex items-start gap-2 rounded-xl bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
                 <Waves className="mt-0.5 size-4 shrink-0" />
-                <span>{t(`Laluan mengelak ${avoidedFloods} kawasan banjir yang dilaporkan tak boleh lalu.`, `Routes avoid ${avoidedFloods} flooded spot${avoidedFloods > 1 ? 's' : ''} reported impassable.`)}</span>
+                <span>{t(`Laluan mengelak ${avoided.floods} kawasan banjir yang dilaporkan tak boleh lalu.`, `Routes avoid ${avoided.floods} flooded spot${avoided.floods > 1 ? 's' : ''} reported impassable.`)}</span>
+              </p>
+            )}
+            {avoided.closures > 0 && (
+              <p className="mb-2 flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                <Construction className="mt-0.5 size-4 shrink-0" />
+                <span>{t(`Laluan mengelak ${avoided.closures} jalan yang dilaporkan ditutup.`, `Routes avoid ${avoided.closures} road${avoided.closures > 1 ? 's' : ''} reported closed.`)}</span>
+              </p>
+            )}
+            {avoided.accidents > 0 && selectedIndex === avoided.clearIndex && (
+              <p className="mb-2 flex items-start gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-xs text-red-800 dark:text-red-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <span>{t('Laluan ini mengelak kemalangan yang disahkan pemandu lain. Laluan terpantas melaluinya.', 'This route avoids an accident confirmed by other drivers. The fastest route goes through it.')}</span>
               </p>
             )}
             {/* driver shortcuts don't apply on foot */}
