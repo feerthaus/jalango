@@ -127,7 +127,7 @@ export function NavigationHud() {
               )}
               {(next.roadRef || next.exits || target) && (
                 <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-base font-semibold text-ink-200 short:text-sm">
-                  <RoadShields roadRef={next.roadRef} exits={next.exits} className="shrink-0" />
+                  <RoadShields roadRef={next.roadRef} exits={next.exits} className="shrink-0" large />
                   {target && <span className="truncate">{target}</span>}
                 </span>
               )}
