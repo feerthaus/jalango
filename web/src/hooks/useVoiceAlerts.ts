@@ -41,6 +41,15 @@ export function useVoiceAlerts(): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
+/** Whether the user has ever picked a language (a poster link may only set it when not). */
+export function langChosen(): boolean {
+  try {
+    return localStorage.getItem(LANG_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
 /** Voice language (Bahasa Melayu by default). */
 export function useVoiceLang(): [VoiceLang, (l: VoiceLang) => void] {
   const lang = useSyncExternalStore(subscribe, readLang, () => 'ms' as VoiceLang);

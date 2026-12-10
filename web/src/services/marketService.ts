@@ -4,6 +4,7 @@ import { publicPhotoUrl } from '@/lib/mediaUrl';
 import { PHOTO_COLS, type Listing } from './listingService';
 import type { OperatorKind } from './operatorService';
 import { toReportError } from './reportsService';
+import { parseBusinessWeek, type BusinessWeek } from '@/lib/businessWeek';
 
 /** What renters see about an operator (approved operators only). */
 export interface PublicOperator {
@@ -158,4 +159,11 @@ export async function fetchMyListingStats(): Promise<Record<string, ListingStats
       },
     ]),
   );
+}
+
+/** One of the owner's businesses: last 7 days against the 7 before. Null when it has no listings yet. */
+export async function fetchBusinessWeek(operatorId: string): Promise<BusinessWeek | null> {
+  const { data, error } = await client().rpc('my_business_week', { p_operator: operatorId });
+  if (error) throw toReportError(error);
+  return parseBusinessWeek(data);
 }
