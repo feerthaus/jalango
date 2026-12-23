@@ -1093,3 +1093,15 @@ Keputusan pemilik: mula dengan **JalanGo Local Discovery** (direktori bisnes per
   - Tiada data baharu dikumpul: guna kiraan sedia ada (`listing_events`, `listing_reach`), sekali sehari bagi setiap telefon.
   - **Migrasi `20261228000000_business_week.sql`:** fungsi `my_business_week(p_operator)` (authenticated sahaja; hanya listing milik pemanggil). Tambahan sahaja.
 - **Bahasa ikut poster QR** (`/business`): `utm_campaign` berakhir `_en` → paparan Inggeris; `_zh` → Inggeris + sambutan ringkas dalam bahasa Cina di atas borang. `?lang=ms|en|zh` juga diterima. Hanya digunakan jika pelawat belum pernah memilih bahasa sendiri (`web/src/lib/landingLang.ts`).
+
+## Notis perkhidmatan & Sokong JalanGo bila terhenti (23 Dis 2026)
+
+- **Notis kawalan pemilik** melalui `web/public/status.json` (tanpa ubah kod, satu deploy):
+  - `{ "state": "ok" }`: biasa (lalai).
+  - `{ "state": "notice", "ms": "…", "en": "…" }`: sepanduk kuning di atas skrin yang boleh ditutup, dengan butang **Sokong** (cth. "JalanGo mungkin berhenti pada 31 Januari").
+  - `{ "state": "paused", "ms": "…", "en": "…" }`: notis skrin penuh "JalanGo dihentikan buat sementara" dengan butang **Sokong JalanGo** (DuitNow QR) dan **Tutup**. Teks lalai disediakan jika `ms`/`en` tidak diisi.
+  - Disemak semasa app dibuka, setiap 15 minit dan bila app kembali ke skrin. Nilai yang salah ejaan dibaca sebagai `ok`, supaya app tidak tersekat (`web/src/lib/serviceStatus.ts`, `components/support/ServiceNotice.tsx`).
+  - Ditutup untuk lawatan itu sahaja (`sessionStorage`); mesej baharu dipaparkan semula.
+- **Hosting terhenti** (`status.json` menjawab 5xx, cth. Netlify `usage_exceeded`) semasa app terbuka: notis "JalanGo tidak dapat dihubungi" dengan butang Sokong.
+- **Halaman "JalanGo sedang dipulihkan"** (service worker, bila hosting menjawab 5xx) kini memaparkan **DuitNow QR** dan "Simpan QR". QR disimpan dalam telefon (`jalango-v3`), jadi ia kelihatan walaupun hosting terhenti.
+- Tiada data baharu dikumpul.

@@ -6,6 +6,7 @@ import { BusinessPage } from '@/pages/BusinessPage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { SavedPage } from '@/pages/SavedPage';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
+import { ServiceNotice } from '@/components/support/ServiceNotice';
 import { PrivacyPage } from '@/pages/legal/PrivacyPage';
 import { TermsPage } from '@/pages/legal/TermsPage';
 import { HomePage } from '@/pages/HomePage';
@@ -77,6 +78,7 @@ export function App() {
   return (
     <AppProviders>
       <RouterProvider router={router} />
+      <ServiceNotice />
     </AppProviders>
   );
 }

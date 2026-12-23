@@ -54,6 +54,12 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# Owner's service notice (ok / notice / paused): always fresh
+[[headers]]
+  for = "/status.json"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 # Hashed build files never change
 [[headers]]
   for = "/assets/*"
