@@ -3,13 +3,16 @@
  * available when the connection drops. It never caches API, map, auth or
  * report data — those must always be live.
  */
-const VERSION = 'jalango-v2';
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
+const VERSION = 'jalango-v3';
+// The DuitNow QR is kept so the outage page can show it when the hosting is down
+const QR = '/brand/duitnow-jalango.png';
+const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', QR];
 
 /**
  * Shown instead of the host's own error page when the server answers 5xx
  * (e.g. the hosting is paused or down): a JalanGo page in Malay and English
- * that retries by itself. Inline, so it works when nothing else loads.
+ * that retries by itself, with the "Sokong JalanGo" DuitNow QR (JalanGo is
+ * self-funded). Inline, so it works when nothing else loads.
  */
 const OUTAGE_HTML = `<!doctype html>
 <html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,6 +26,9 @@ img{width:64px;height:64px;border-radius:16px}h1{font-size:22px;margin:14px 0 6p
 .en{margin-top:14px;padding-top:12px;border-top:1px solid rgba(127,127,127,.25);font-size:14px}
 button{margin-top:18px;width:100%;border:0;border-radius:16px;padding:14px;background:var(--jade);color:#0b1220;font-weight:800;font-size:16px}
 small{display:block;margin-top:10px;color:var(--muted)}
+.give{margin-top:18px;padding-top:14px;border-top:1px solid rgba(127,127,127,.25)}
+.give h2{font-size:17px;margin:0 0 4px}.qr{display:block;width:180px;height:180px;margin:10px auto 4px;border-radius:12px;background:#fff;padding:8px}
+.fine{font-size:12px}a.save{display:inline-block;margin-top:6px;color:var(--ink);font-weight:700}
 </style></head><body><main>
 <img src="/icons/icon-192.png" alt="JalanGo">
 <h1>JalanGo sedang dipulihkan</h1>
@@ -31,6 +37,15 @@ small{display:block;margin-top:10px;color:var(--muted)}
 <p class="en">JalanGo is being restored. The service is briefly unavailable; please try again in a few minutes.</p>
 <button onclick="location.reload()">Cuba lagi · Try again</button>
 <small id="t">Cuba semula automatik dalam 60 saat · Retrying in 60 s</small>
+<div class="give">
+<h2>Sokong JalanGo · Support JalanGo</h2>
+<p>JalanGo dibiayai sendiri, percuma dan tanpa iklan. Jika anda mahu membantu JalanGo terus beroperasi, imbas DuitNow QR ini dari app bank atau e-wallet anda.</p>
+<p class="en">JalanGo is self-funded, free and ad-free. To help keep it running, scan this DuitNow QR from your bank or e-wallet app.</p>
+<img class="qr" src="/brand/duitnow-jalango.png" alt="DuitNow QR CIRCUIT TREE LABS SERVICES" onerror="this.parentNode.removeChild(this)">
+<p class="fine">Penerima · Recipient: CIRCUIT TREE LABS SERVICES</p>
+<a class="save" href="/brand/duitnow-jalango.png" download="duitnow-jalango.png">Simpan QR · Save QR</a>
+<p class="fine">Sumbangan sukarela, bukan derma amal. A voluntary contribution, not a charity donation.</p>
+</div>
 </main><script>var n=60,t=document.getElementById('t');setInterval(function(){n--;if(n<=0)location.reload();else t.textContent='Cuba semula automatik dalam '+n+' saat · Retrying in '+n+' s'},1000)</script></body></html>`;
 
 const outage = () =>
@@ -71,6 +86,16 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('/').then((hit) => hit || outage())),
+    );
+    return;
+  }
+
+  // The DuitNow QR: live when the site is up, the kept copy when it is down
+  if (url.pathname === QR) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => (res.ok ? res : caches.match(QR).then((hit) => hit || res)))
+        .catch(() => caches.match(QR).then((hit) => hit || Response.error())),
     );
     return;
   }
